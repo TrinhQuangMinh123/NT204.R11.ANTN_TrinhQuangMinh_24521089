@@ -292,16 +292,6 @@ def test_wire_len_missing_falls_back_to_cap_len():
 
 # --- T3.4 thống kê per-flow và hình dạng flow record --------------------------
 
-RECORD_KEYS = [
-    "schema_version", "flow_id", "protocol", "application_protocol", "endpoint_a",
-    "endpoint_b", "start_time", "last_seen", "close_time", "start_time_usec",
-    "last_seen_usec", "duration_usec", "packet_count", "byte_count",
-    "forward_packet_count", "forward_byte_count", "backward_packet_count",
-    "backward_byte_count", "payload_byte_count", "syn_count", "ack_count",
-    "fin_count", "rst_count", "state", "midstream", "close_reason", "mails", "reasons",
-]
-
-
 def close_all(tracker, usec=9_000_000):
     return [f.to_record(usec, "end_of_run") for f in tracker.table.flows()]
 
@@ -352,12 +342,12 @@ def test_udp_flag_counters_stay_zero():
     assert record["state"] == "ACTIVE" and record["midstream"] is None
 
 
-def test_record_keys():
+def test_record_keys(flow_keys):
     tracker = FlowTracker(CFG)
     feed(tracker, ("c", ["SYN"]), ("s", ["SYN", "ACK"]))
     tracker.process(udp_event(A, 40000, B, 53))
     for record in close_all(tracker):
-        assert list(record) == RECORD_KEYS                       # đúng tập, đúng thứ tự
+        assert tuple(record) == flow_keys                        # đúng tập, đúng thứ tự
         json.loads(json.dumps(record))                           # chỉ kiểu JSON
         assert "preprocess" not in record and "packet_id" not in record   # không phải event
         assert record["schema_version"] == 1

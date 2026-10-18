@@ -25,3 +25,24 @@ EVENT_KEYS = (
 def event_keys():
     """Tập khoá cấp cao bắt buộc của mọi event, đúng thứ tự (I-2)."""
     return EVENT_KEYS
+
+
+# Chép tay từ design §5.3 (flow record) — cùng lý do như EVENT_KEYS: test phải
+# phát hiện được khi ai đó thêm/bớt/đổi thứ tự khoá trong `Flow.to_record`.
+# `schema_version` của flow record là bộ đếm RIÊNG, bắt đầu từ 1 (REQ-35.3).
+FLOW_KEYS = (
+    "schema_version", "flow_id", "protocol", "application_protocol",
+    "endpoint_a", "endpoint_b", "start_time", "last_seen", "close_time",
+    "start_time_usec", "last_seen_usec", "duration_usec",
+    "packet_count", "byte_count",
+    "forward_packet_count", "forward_byte_count",
+    "backward_packet_count", "backward_byte_count", "payload_byte_count",
+    "syn_count", "ack_count", "fin_count", "rst_count",
+    "state", "midstream", "close_reason", "mails", "reasons",
+)
+
+
+@pytest.fixture
+def flow_keys():
+    """Tập khoá bắt buộc của mọi flow record, đúng thứ tự (I-13)."""
+    return FLOW_KEYS
