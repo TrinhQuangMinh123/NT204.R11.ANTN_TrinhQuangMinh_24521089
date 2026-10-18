@@ -9,7 +9,7 @@ THƯ MỤC   : TEST/Bai-tap-01/TC-07_dns-query
 export HOST_UID=$(id -u) HOST_GID=$(id -g)
 TC=TEST/Bai-tap-01/TC-07_dns-query
 docker compose run --rm idps-offline python main.py \
-    --pcap $TC/input.pcap -o $TC/output.jsonl
+    --pcap $TC/input.pcap -o $TC/output.jsonl --flow-output $TC/flows.jsonl
 
 [2] ĐẦU VÀO
 ------------------------------------------------------------------------------
@@ -19,15 +19,18 @@ input.pcap — 480 byte
 
 [3] CHƯƠNG TRÌNH IN RA (run.log, nguyên văn)
 ------------------------------------------------------------------------------
+config={"max_active_flows":10000,"max_decode_bytes":65536,"max_reassembly_bytes":1048576,"max_reassembly_total_bytes":16777216,"missing_data_policy":"mark","tcp.closed":120,"tcp.established":3600,"tcp.new":60,"udp.established":300,"udp.new":30}
 processed=4 unknown=0 malformed=0
+flows_created=2 flows_closed=2 close.end_of_run=2 decode_errors=0 preprocess_errors=0 flow_errors=0
+exit=0
 
 [4] KẾT QUẢ — output.jsonl
 ------------------------------------------------------------------------------
-output.jsonl — 4 dòng, mỗi dòng một event  (md5 adccd54b31a525f0cf8db27b22c80a43)
+output.jsonl — 4 dòng, mỗi dòng một event  (md5 6e29d6d72aa2aa4435e685b9c4855329)
 
 -- dòng 1/4 ------------------------------------------------------------------
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "packet_id": 1,
   "timestamp": "2026-09-27T13:04:25.808926Z",
   "source": "pcap",
@@ -84,11 +87,68 @@ output.jsonl — 4 dòng, mỗi dòng một event  (md5 adccd54b31a525f0cf8db27b
       }
     ],
     "answers": []
+  },
+  "decode": {
+    "status": "not_applicable",
+    "reasons": [],
+    "uri": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "query": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_form": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_text": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "mime": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    }
+  },
+  "preprocess": {
+    "status": "valid",
+    "action": "forwarded",
+    "reasons": [],
+    "transport_proto": "UDP",
+    "app_proto": "DNS",
+    "src_ip": "10.10.0.10",
+    "dst_ip": "10.20.0.10",
+    "dns_names": [
+      "victim.lab"
+    ],
+    "http_host": null,
+    "http_header_names": [],
+    "path": null,
+    "query_string": null,
+    "ts_usec": 1790514265808926
+  },
+  "flow": {
+    "flow_id": 1,
+    "direction": "forward",
+    "state": "ACTIVE",
+    "reasons": []
   }
 }
 -- dòng 2/4 ------------------------------------------------------------------
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "packet_id": 2,
   "timestamp": "2026-09-27T13:04:25.809351Z",
   "source": "pcap",
@@ -152,11 +212,69 @@ output.jsonl — 4 dòng, mỗi dòng một event  (md5 adccd54b31a525f0cf8db27b
         "data": "10.20.0.10"
       }
     ]
+  },
+  "decode": {
+    "status": "not_applicable",
+    "reasons": [],
+    "uri": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "query": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_form": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_text": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "mime": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    }
+  },
+  "preprocess": {
+    "status": "valid",
+    "action": "forwarded",
+    "reasons": [],
+    "transport_proto": "UDP",
+    "app_proto": "DNS",
+    "src_ip": "10.20.0.10",
+    "dst_ip": "10.10.0.10",
+    "dns_names": [
+      "victim.lab",
+      "victim.lab"
+    ],
+    "http_host": null,
+    "http_header_names": [],
+    "path": null,
+    "query_string": null,
+    "ts_usec": 1790514265809351
+  },
+  "flow": {
+    "flow_id": 1,
+    "direction": "backward",
+    "state": "ACTIVE",
+    "reasons": []
   }
 }
 -- dòng 3/4 ------------------------------------------------------------------
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "packet_id": 3,
   "timestamp": "2026-09-27T13:04:27.303722Z",
   "source": "pcap",
@@ -213,11 +331,68 @@ output.jsonl — 4 dòng, mỗi dòng một event  (md5 adccd54b31a525f0cf8db27b
       }
     ],
     "answers": []
+  },
+  "decode": {
+    "status": "not_applicable",
+    "reasons": [],
+    "uri": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "query": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_form": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_text": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "mime": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    }
+  },
+  "preprocess": {
+    "status": "valid",
+    "action": "forwarded",
+    "reasons": [],
+    "transport_proto": "UDP",
+    "app_proto": "DNS",
+    "src_ip": "10.10.0.10",
+    "dst_ip": "10.20.0.10",
+    "dns_names": [
+      "khong-ton-tai.example"
+    ],
+    "http_host": null,
+    "http_header_names": [],
+    "path": null,
+    "query_string": null,
+    "ts_usec": 1790514267303722
+  },
+  "flow": {
+    "flow_id": 2,
+    "direction": "forward",
+    "state": "ACTIVE",
+    "reasons": []
   }
 }
 -- dòng 4/4 ------------------------------------------------------------------
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "packet_id": 4,
   "timestamp": "2026-09-27T13:04:27.303974Z",
   "source": "pcap",
@@ -274,10 +449,146 @@ output.jsonl — 4 dòng, mỗi dòng một event  (md5 adccd54b31a525f0cf8db27b
       }
     ],
     "answers": []
+  },
+  "decode": {
+    "status": "not_applicable",
+    "reasons": [],
+    "uri": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "query": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_form": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_text": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "mime": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    }
+  },
+  "preprocess": {
+    "status": "valid",
+    "action": "forwarded",
+    "reasons": [],
+    "transport_proto": "UDP",
+    "app_proto": "DNS",
+    "src_ip": "10.20.0.10",
+    "dst_ip": "10.10.0.10",
+    "dns_names": [
+      "khong-ton-tai.example"
+    ],
+    "http_host": null,
+    "http_header_names": [],
+    "path": null,
+    "query_string": null,
+    "ts_usec": 1790514267303974
+  },
+  "flow": {
+    "flow_id": 2,
+    "direction": "backward",
+    "state": "ACTIVE",
+    "reasons": []
   }
 }
 
-[5] GHI CHÚ
+[5] KẾT QUẢ — flows.jsonl
+------------------------------------------------------------------------------
+flows.jsonl — 2 dòng, mỗi dòng một flow record  (md5 658242651dc5aea3083c6e0b52016e75)
+
+-- dòng 1/2 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "flow_id": 1,
+  "protocol": "UDP",
+  "application_protocol": "DNS",
+  "endpoint_a": {
+    "ip": "10.10.0.10",
+    "port": 45270
+  },
+  "endpoint_b": {
+    "ip": "10.20.0.10",
+    "port": 53
+  },
+  "start_time": "2026-09-27T13:04:25.808926Z",
+  "last_seen": "2026-09-27T13:04:25.809351Z",
+  "close_time": "2026-09-27T13:04:27.303974Z",
+  "start_time_usec": 1790514265808926,
+  "last_seen_usec": 1790514265809351,
+  "duration_usec": 425,
+  "packet_count": 2,
+  "byte_count": 190,
+  "forward_packet_count": 1,
+  "forward_byte_count": 93,
+  "backward_packet_count": 1,
+  "backward_byte_count": 97,
+  "payload_byte_count": 106,
+  "syn_count": 0,
+  "ack_count": 0,
+  "fin_count": 0,
+  "rst_count": 0,
+  "state": "ACTIVE",
+  "midstream": null,
+  "close_reason": "end_of_run",
+  "mails": [],
+  "reasons": []
+}
+-- dòng 2/2 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "flow_id": 2,
+  "protocol": "UDP",
+  "application_protocol": "DNS",
+  "endpoint_a": {
+    "ip": "10.10.0.10",
+    "port": 49194
+  },
+  "endpoint_b": {
+    "ip": "10.20.0.10",
+    "port": 53
+  },
+  "start_time": "2026-09-27T13:04:27.303722Z",
+  "last_seen": "2026-09-27T13:04:27.303974Z",
+  "close_time": "2026-09-27T13:04:27.303974Z",
+  "start_time_usec": 1790514267303722,
+  "last_seen_usec": 1790514267303974,
+  "duration_usec": 252,
+  "packet_count": 2,
+  "byte_count": 202,
+  "forward_packet_count": 1,
+  "forward_byte_count": 104,
+  "backward_packet_count": 1,
+  "backward_byte_count": 98,
+  "payload_byte_count": 118,
+  "syn_count": 0,
+  "ack_count": 0,
+  "fin_count": 0,
+  "rst_count": 0,
+  "state": "ACTIVE",
+  "midstream": null,
+  "close_reason": "end_of_run",
+  "mails": [],
+  "reasons": []
+}
+
+[6] GHI CHÚ
 ------------------------------------------------------------------------------
 Bản gốc một-dòng-một-bản-ghi nằm trong các tệp .jsonl cùng thư mục; mục
 KẾT QUẢ ở trên là chính các tệp đó in nhiều dòng, không sửa giá trị nào.

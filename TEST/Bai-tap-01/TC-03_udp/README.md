@@ -38,7 +38,11 @@ wait $CAP
 
 ```sh
 docker compose run --rm idps-offline python main.py \
-    --pcap $TC/input.pcap -o $TC/output.jsonl 2>&1 | tee $TC/run.log
+    --pcap $TC/input.pcap -o $TC/output.jsonl --flow-output $TC/flows.jsonl \
+    > /tmp/raw.log 2>&1
+code=$?
+grep -v '^ *Container ' /tmp/raw.log > $TC/run.log
+echo "exit=$code" >> $TC/run.log
 ```
 
 Filter `udp and host 10.20.0.10` (**không** lọc theo port) để bắt được cả datagram gửi tới port 9999.
@@ -58,8 +62,10 @@ $ grep -o '"udp":{[^}]*}' TEST/Bai-tap-01/TC-03_udp/output.jsonl     # đã lư�
 "udp":{"src_port":56251,"dst_port":53,"length":59,"payload_len":51,"payload_b64":"…"}
 "udp":{"src_port":53,"dst_port":56251,"length":63,"payload_len":55,"payload_b64":"…"}
 "udp":{"src_port":45329,"dst_port":9999,"length":13,"payload_len":5,"payload_b64":"…"}
-$ cat TEST/Bai-tap-01/TC-03_udp/run.log
+$ grep -v '^config=' TEST/Bai-tap-01/TC-03_udp/run.log
 processed=3 unknown=0 malformed=0
+flows_created=2 flows_closed=2 close.end_of_run=2 decode_errors=0 preprocess_errors=0 flow_errors=0
+exit=0
 ```
 
 Cả 3 dòng có đủ 5 khoá của Phụ lục A.4 → **đạt**.
@@ -110,3 +116,29 @@ Packet 3 ra `UNKNOWN` vì payload `hello` chỉ có 5 byte < 12 byte header DNS,
   ICMP; filter `udp` loại packet đó ra. Ca ICMP (`transport_proto="UNKNOWN"`) là việc của TC-11.
 - Port nguồn của `dig` và `nc` do kernel chọn → mỗi lần bắt lại sẽ khác. `input.pcap` đã commit mới
   là bằng chứng cố định (V8.2 chạy lại từ chính nó và so `diff`).
+
+## 8. Sinh lại theo schema v2 (bài 2 — T8.2, 2026-10-18)
+
+Bằng chứng trong thư mục này đã được **sinh lại** sau khi bài 2 nối ba module Decoder →
+Preprocessor → Flow Tracker vào điểm gắn của bài 1 (REQ-39.6). Lệnh ở §2 là lệnh đã dùng; chạy lại
+nó cho ra các tệp **giống từng byte** (REQ-39.7).
+
+Ba thứ đổi, không thứ nào thuộc tầng bóc tách của bài 1:
+
+- ``output.jsonl``: `schema_version` từ `1` thành `2`, và mỗi event có thêm ba khoá `decode`,
+  `preprocess`, `flow` (ADR-19). Mọi khoá của bài 1 giữ **nguyên giá trị** — có một test giữ chỗ
+  này: `tests/test_integration2.py::test_task1_evidence_keeps_every_value` chạy lại chính PCAP này
+  rồi so từng khoá với tệp đã commit.
+- thêm ``flows.jsonl``: flow record của lần chạy. `schema_version` của flow record là **bộ đếm riêng**,
+  bắt đầu từ `1` (REQ-35.3), nên `1` ở đây không có nghĩa là "bản cũ".
+- `run.log` dài thêm: một dòng `config={…}` in ra ngay trước packet đầu tiên (REQ-36.4), một dòng
+  thống kê flow (REQ-35.5), và dòng `exit=`. Dòng `processed=…` của bài 1 **không đổi một ký tự** —
+  đó là cách đọc nhanh nhất để thấy bài 2 không làm lệch kết quả bài 1. Trích dẫn ở §4 bỏ dòng
+  `config=` cho gọn; nó giống nhau ở mọi test case vì mọi ca đều chạy bằng cấu hình mặc định
+  (Phụ lục J).
+
+Bản schema v1 tra lại bằng git, không phải giữ thêm tệp nào:
+
+```sh
+git show b41663b:TEST/Bai-tap-01/TC-03_udp/output.jsonl | head -1
+```

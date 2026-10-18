@@ -33,7 +33,11 @@ wait $CAP
 
 ```sh
 docker compose run --rm idps-offline python main.py \
-    --pcap $TC/input.pcap -o $TC/output.jsonl 2>&1 | tee $TC/run.log
+    --pcap $TC/input.pcap -o $TC/output.jsonl --flow-output $TC/flows.jsonl \
+    > /tmp/raw.log 2>&1
+code=$?
+grep -v '^ *Container ' /tmp/raw.log > $TC/run.log
+echo "exit=$code" >> $TC/run.log
 ```
 
 Ba chi tiết của lệnh bắt gói, mỗi cái sửa một cách hỏng cụ thể:
@@ -66,8 +70,10 @@ $ grep -o '"payload_len":[0-9]*' TEST/Bai-tap-01/TC-02_tcp-data/output.jsonl | s
       8 "payload_len":0
       1 "payload_len":2086
       1 "payload_len":239
-$ cat TEST/Bai-tap-01/TC-02_tcp-data/run.log
+$ grep -v '^config=' TEST/Bai-tap-01/TC-02_tcp-data/run.log
 processed=10 unknown=0 malformed=0
+flows_created=1 flows_closed=1 close.end_of_run=1 decode_errors=0 preprocess_errors=0 flow_errors=0
+exit=0
 ```
 
 Hai dòng có payload; `payload_b64` của chúng dài 2784 và 320 ký tự (khác `""`) → **đạt**.
@@ -144,3 +150,29 @@ b'GET / HTTP/1.1\r\nHost: 10.20.0.10\r\nUser-Agent: curl/8.14.1\r'
 - Port nguồn (`57410` ở lần ghi này) và sequence number do kernel của attacker chọn nên **mỗi lần
   bắt lại sẽ khác**; `input.pcap` đã commit là bằng chứng cố định, `output.jsonl` sinh lại từ chính
   nó thì giống hệt từng byte (V7.1).
+
+## 7. Sinh lại theo schema v2 (bài 2 — T8.2, 2026-10-18)
+
+Bằng chứng trong thư mục này đã được **sinh lại** sau khi bài 2 nối ba module Decoder →
+Preprocessor → Flow Tracker vào điểm gắn của bài 1 (REQ-39.6). Lệnh ở §2 là lệnh đã dùng; chạy lại
+nó cho ra các tệp **giống từng byte** (REQ-39.7).
+
+Ba thứ đổi, không thứ nào thuộc tầng bóc tách của bài 1:
+
+- ``output.jsonl``: `schema_version` từ `1` thành `2`, và mỗi event có thêm ba khoá `decode`,
+  `preprocess`, `flow` (ADR-19). Mọi khoá của bài 1 giữ **nguyên giá trị** — có một test giữ chỗ
+  này: `tests/test_integration2.py::test_task1_evidence_keeps_every_value` chạy lại chính PCAP này
+  rồi so từng khoá với tệp đã commit.
+- thêm ``flows.jsonl``: flow record của lần chạy. `schema_version` của flow record là **bộ đếm riêng**,
+  bắt đầu từ `1` (REQ-35.3), nên `1` ở đây không có nghĩa là "bản cũ".
+- `run.log` dài thêm: một dòng `config={…}` in ra ngay trước packet đầu tiên (REQ-36.4), một dòng
+  thống kê flow (REQ-35.5), và dòng `exit=`. Dòng `processed=…` của bài 1 **không đổi một ký tự** —
+  đó là cách đọc nhanh nhất để thấy bài 2 không làm lệch kết quả bài 1. Trích dẫn ở §4 bỏ dòng
+  `config=` cho gọn; nó giống nhau ở mọi test case vì mọi ca đều chạy bằng cấu hình mặc định
+  (Phụ lục J).
+
+Bản schema v1 tra lại bằng git, không phải giữ thêm tệp nào:
+
+```sh
+git show b41663b:TEST/Bai-tap-01/TC-02_tcp-data/output.jsonl | head -1
+```

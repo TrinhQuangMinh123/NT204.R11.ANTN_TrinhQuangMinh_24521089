@@ -37,7 +37,11 @@ wait $CAP
 
 ```sh
 docker compose run --rm idps-offline python main.py \
-    --pcap $TC/input.pcap -o $TC/output.jsonl 2>&1 | tee $TC/run.log
+    --pcap $TC/input.pcap -o $TC/output.jsonl --flow-output $TC/flows.jsonl \
+    > /tmp/raw.log 2>&1
+code=$?
+grep -v '^ *Container ' /tmp/raw.log > $TC/run.log
+echo "exit=$code" >> $TC/run.log
 ```
 
 ## 3. Kết quả mong đợi
@@ -53,8 +57,10 @@ $ grep -o '"answers":\[[^]]*\]*}*\]' TEST/Bai-tap-01/TC-08_dns-response/output.j
 "answers":[{"name":"www.victim.lab","type":"A","ttl":300,"data":"10.20.0.10"}]
 "answers":[]
 "answers":[]
-$ cat TEST/Bai-tap-01/TC-08_dns-response/run.log
+$ grep -v '^config=' TEST/Bai-tap-01/TC-08_dns-response/run.log
 processed=4 unknown=0 malformed=0
+flows_created=2 flows_closed=2 close.end_of_run=2 decode_errors=0 preprocess_errors=0 flow_errors=0
+exit=0
 ```
 
 Packet 2 có đúng 1 answer với cả 4 trường, `data` là `"10.20.0.10"` dạng chấm → **đạt**.
@@ -132,3 +138,29 @@ parser đọc đúng 4 byte đó (`00 00 01 2c` = 300).
 - `questions` của packet 2 và 4 **được parse lại** từ chính response (response nhắc lại question), nên
   event của một response độc lập với event của query — không cần ghép flow mới biết nó trả lời cho tên
   nào. Đó là lý do `qdcount` vẫn là 1 ở cả response.
+
+## 7. Sinh lại theo schema v2 (bài 2 — T8.2, 2026-10-18)
+
+Bằng chứng trong thư mục này đã được **sinh lại** sau khi bài 2 nối ba module Decoder →
+Preprocessor → Flow Tracker vào điểm gắn của bài 1 (REQ-39.6). Lệnh ở §2 là lệnh đã dùng; chạy lại
+nó cho ra các tệp **giống từng byte** (REQ-39.7).
+
+Ba thứ đổi, không thứ nào thuộc tầng bóc tách của bài 1:
+
+- ``output.jsonl``: `schema_version` từ `1` thành `2`, và mỗi event có thêm ba khoá `decode`,
+  `preprocess`, `flow` (ADR-19). Mọi khoá của bài 1 giữ **nguyên giá trị** — có một test giữ chỗ
+  này: `tests/test_integration2.py::test_task1_evidence_keeps_every_value` chạy lại chính PCAP này
+  rồi so từng khoá với tệp đã commit.
+- thêm ``flows.jsonl``: flow record của lần chạy. `schema_version` của flow record là **bộ đếm riêng**,
+  bắt đầu từ `1` (REQ-35.3), nên `1` ở đây không có nghĩa là "bản cũ".
+- `run.log` dài thêm: một dòng `config={…}` in ra ngay trước packet đầu tiên (REQ-36.4), một dòng
+  thống kê flow (REQ-35.5), và dòng `exit=`. Dòng `processed=…` của bài 1 **không đổi một ký tự** —
+  đó là cách đọc nhanh nhất để thấy bài 2 không làm lệch kết quả bài 1. Trích dẫn ở §4 bỏ dòng
+  `config=` cho gọn; nó giống nhau ở mọi test case vì mọi ca đều chạy bằng cấu hình mặc định
+  (Phụ lục J).
+
+Bản schema v1 tra lại bằng git, không phải giữ thêm tệp nào:
+
+```sh
+git show b41663b:TEST/Bai-tap-01/TC-08_dns-response/output.jsonl | head -1
+```

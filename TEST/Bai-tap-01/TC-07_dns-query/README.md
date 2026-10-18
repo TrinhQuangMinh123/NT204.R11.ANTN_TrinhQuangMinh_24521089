@@ -38,7 +38,11 @@ wait $CAP
 
 ```sh
 docker compose run --rm idps-offline python main.py \
-    --pcap $TC/input.pcap -o $TC/output.jsonl 2>&1 | tee $TC/run.log
+    --pcap $TC/input.pcap -o $TC/output.jsonl --flow-output $TC/flows.jsonl \
+    > /tmp/raw.log 2>&1
+code=$?
+grep -v '^ *Container ' /tmp/raw.log > $TC/run.log
+echo "exit=$code" >> $TC/run.log
 ```
 
 `-c 4` = 2 query + 2 response (lý do dùng `-c` ở `TC-02/README.md` §2).
@@ -61,8 +65,10 @@ $ grep -o '"questions":\[[^]]*\]' TEST/Bai-tap-01/TC-07_dns-query/output.jsonl
 "questions":[{"name":"victim.lab","type":"A"}]
 "questions":[{"name":"khong-ton-tai.example","type":"A"}]
 "questions":[{"name":"khong-ton-tai.example","type":"A"}]
-$ cat TEST/Bai-tap-01/TC-07_dns-query/run.log
+$ grep -v '^config=' TEST/Bai-tap-01/TC-07_dns-query/run.log
 processed=4 unknown=0 malformed=0
+flows_created=2 flows_closed=2 close.end_of_run=2 decode_errors=0 preprocess_errors=0 flow_errors=0
+exit=0
 ```
 
 Tên trong event **khớp từng ký tự** với tên đã gõ trên dòng lệnh, `type` là `"A"` → **đạt**.
@@ -120,3 +126,29 @@ bao giờ gửi như vậy.
 - `rcode` ghi thành **tên** (`"REFUSED"`) chứ không phải số 5, khác với `status_code` của HTTP (số).
   Lý do: rcode là tập 16 giá trị rời rạc, không ai so sánh theo khoảng; còn status code HTTP thì luật
   phát hiện so theo khoảng (4xx, 5xx) nên phải là số. Mã lạ vẫn giữ con số dưới dạng `"RCODE13"`.
+
+## 8. Sinh lại theo schema v2 (bài 2 — T8.2, 2026-10-18)
+
+Bằng chứng trong thư mục này đã được **sinh lại** sau khi bài 2 nối ba module Decoder →
+Preprocessor → Flow Tracker vào điểm gắn của bài 1 (REQ-39.6). Lệnh ở §2 là lệnh đã dùng; chạy lại
+nó cho ra các tệp **giống từng byte** (REQ-39.7).
+
+Ba thứ đổi, không thứ nào thuộc tầng bóc tách của bài 1:
+
+- ``output.jsonl``: `schema_version` từ `1` thành `2`, và mỗi event có thêm ba khoá `decode`,
+  `preprocess`, `flow` (ADR-19). Mọi khoá của bài 1 giữ **nguyên giá trị** — có một test giữ chỗ
+  này: `tests/test_integration2.py::test_task1_evidence_keeps_every_value` chạy lại chính PCAP này
+  rồi so từng khoá với tệp đã commit.
+- thêm ``flows.jsonl``: flow record của lần chạy. `schema_version` của flow record là **bộ đếm riêng**,
+  bắt đầu từ `1` (REQ-35.3), nên `1` ở đây không có nghĩa là "bản cũ".
+- `run.log` dài thêm: một dòng `config={…}` in ra ngay trước packet đầu tiên (REQ-36.4), một dòng
+  thống kê flow (REQ-35.5), và dòng `exit=`. Dòng `processed=…` của bài 1 **không đổi một ký tự** —
+  đó là cách đọc nhanh nhất để thấy bài 2 không làm lệch kết quả bài 1. Trích dẫn ở §4 bỏ dòng
+  `config=` cho gọn; nó giống nhau ở mọi test case vì mọi ca đều chạy bằng cấu hình mặc định
+  (Phụ lục J).
+
+Bản schema v1 tra lại bằng git, không phải giữ thêm tệp nào:
+
+```sh
+git show b41663b:TEST/Bai-tap-01/TC-07_dns-query/output.jsonl | head -1
+```

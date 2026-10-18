@@ -38,10 +38,13 @@ TC=TEST/Bai-tap-01/TC-11_unknown-protocol
 python tests/tools/make_bad_pcaps.py     # sinh cả input.pcap và input-linktype.pcap
 
 : > $TC/run.log
-for f in input:output input-linktype:output-linktype; do
-    src=${f%%:*}; dst=${f##*:}
+for f in input:output:flows input-linktype:output-linktype:flows-linktype; do
+    src=$(echo $f | cut -d: -f1)
+    dst=$(echo $f | cut -d: -f2)
+    flw=$(echo $f | cut -d: -f3)
     docker compose run --rm idps-offline python main.py \
-        --pcap $TC/$src.pcap -o $TC/$dst.jsonl > /tmp/raw.log 2>&1
+        --pcap $TC/$src.pcap -o $TC/$dst.jsonl \
+        --flow-output $TC/$flw.jsonl > /tmp/raw.log 2>&1
     code=$?
     grep -v '^ *Container ' /tmp/raw.log >> $TC/run.log
     echo "exit=$code" >> $TC/run.log
@@ -65,10 +68,12 @@ exit 0; **số dòng output = số packet**; ARP/IPv6 → `"network_proto":"UNKN
 ## 4. Kết quả thực tế
 
 ```sh
-$ cat TEST/Bai-tap-01/TC-11_unknown-protocol/run.log
+$ grep -v '^config=' TEST/Bai-tap-01/TC-11_unknown-protocol/run.log
 processed=5 unknown=4 malformed=0
+flows_created=1 flows_closed=1 close.end_of_run=1 decode_errors=0 preprocess_errors=0 flow_errors=0
 exit=0
 processed=1 unknown=1 malformed=0
+flows_created=0 flows_closed=0 decode_errors=0 preprocess_errors=0 flow_errors=0
 exit=0
 $ wc -l < TEST/Bai-tap-01/TC-11_unknown-protocol/output.jsonl
 5
@@ -171,3 +176,30 @@ tcpdump hoặc thêm một dòng vào `LINK_PARSERS`.
 - **Bốn packet đầu không có `errors` nào.** Đó là toàn bộ ý của REQ-17.2: bộ packet này là **traffic
   bình thường** của một mạng thật (ARP và ICMP có mặt trên mọi LAN), chỉ là ngoài phạm vi bài 1.
   TC-12 mới là nơi `errors` phải xuất hiện.
+
+## 9. Sinh lại theo schema v2 (bài 2 — T8.2, 2026-10-18)
+
+Bằng chứng trong thư mục này đã được **sinh lại** sau khi bài 2 nối ba module Decoder →
+Preprocessor → Flow Tracker vào điểm gắn của bài 1 (REQ-39.6). Lệnh ở §2 là lệnh đã dùng; chạy lại
+nó cho ra các tệp **giống từng byte** (REQ-39.7).
+
+Ba thứ đổi, không thứ nào thuộc tầng bóc tách của bài 1:
+
+- `output.jsonl` và `output-linktype.jsonl`: `schema_version` từ `1` thành `2`, và mỗi event
+  có thêm ba khoá `decode`, `preprocess`, `flow` (ADR-19). Mọi khoá của bài 1 giữ **nguyên giá trị** — có một test giữ chỗ
+  này: `tests/test_integration2.py::test_task1_evidence_keeps_every_value` chạy lại chính PCAP này
+  rồi so từng khoá với tệp đã commit.
+- thêm `flows.jsonl` và `flows-linktype.jsonl` (tệp thứ hai **rỗng**: frame LINUX_SLL không qua
+  được tầng liên kết nên không có flow nào). `schema_version` của flow record là **bộ đếm
+  riêng**, bắt đầu từ `1` (REQ-35.3), nên `1` ở đây không có nghĩa là "bản cũ".
+- `run.log` dài thêm: một dòng `config={…}` in ra ngay trước packet đầu tiên (REQ-36.4), một dòng
+  thống kê flow (REQ-35.5), và dòng `exit=`. Dòng `processed=…` của bài 1 **không đổi một ký tự** —
+  đó là cách đọc nhanh nhất để thấy bài 2 không làm lệch kết quả bài 1. Trích dẫn ở §4 bỏ dòng
+  `config=` cho gọn; nó giống nhau ở mọi test case vì mọi ca đều chạy bằng cấu hình mặc định
+  (Phụ lục J).
+
+Bản schema v1 tra lại bằng git, không phải giữ thêm tệp nào:
+
+```sh
+git show b41663b:TEST/Bai-tap-01/TC-11_unknown-protocol/output.jsonl | head -1
+```

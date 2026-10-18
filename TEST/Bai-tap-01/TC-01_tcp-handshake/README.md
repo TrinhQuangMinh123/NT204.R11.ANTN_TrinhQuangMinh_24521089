@@ -45,8 +45,11 @@ Chạy parser:
 
 ```sh
 docker compose run --rm idps-offline python main.py \
-    --pcap TEST/Bai-tap-01/TC-01_tcp-handshake/input.pcap \
-    -o TEST/Bai-tap-01/TC-01_tcp-handshake/output.jsonl 2>&1 | tee TEST/Bai-tap-01/TC-01_tcp-handshake/run.log
+    --pcap TEST/Bai-tap-01/TC-01_tcp-handshake/input.pcap -o TEST/Bai-tap-01/TC-01_tcp-handshake/output.jsonl --flow-output TEST/Bai-tap-01/TC-01_tcp-handshake/flows.jsonl \
+    > /tmp/raw.log 2>&1
+code=$?
+grep -v '^ *Container ' /tmp/raw.log > TEST/Bai-tap-01/TC-01_tcp-handshake/run.log
+echo "exit=$code" >> TEST/Bai-tap-01/TC-01_tcp-handshake/run.log
 ```
 
 `run.log` chỉ giữ output của **chương trình**; các dòng `Container … Creating` của Docker Compose đã
@@ -118,3 +121,29 @@ b'GET / HTTP/1.1\r\nHost: 10.20.0.10\r\nUser-Agent: curl/8.14.1\r\nA...'   (74 b
   tay trong `tests/test_ipv4.py`.
 - `ethernet.src_mac` / `dst_mac` là MAC của attacker và của **sensor** (không phải của victim): trên
   chặng `attacker → sensor`, victim nằm sau một router nên MAC đích là MAC của cổng `ext0` của sensor.
+
+## 7. Sinh lại theo schema v2 (bài 2 — T8.2, 2026-10-18)
+
+Bằng chứng trong thư mục này đã được **sinh lại** sau khi bài 2 nối ba module Decoder →
+Preprocessor → Flow Tracker vào điểm gắn của bài 1 (REQ-39.6). Lệnh ở §2 là lệnh đã dùng; chạy lại
+nó cho ra các tệp **giống từng byte** (REQ-39.7).
+
+Ba thứ đổi, không thứ nào thuộc tầng bóc tách của bài 1:
+
+- ``output.jsonl``: `schema_version` từ `1` thành `2`, và mỗi event có thêm ba khoá `decode`,
+  `preprocess`, `flow` (ADR-19). Mọi khoá của bài 1 giữ **nguyên giá trị** — có một test giữ chỗ
+  này: `tests/test_integration2.py::test_task1_evidence_keeps_every_value` chạy lại chính PCAP này
+  rồi so từng khoá với tệp đã commit.
+- thêm ``flows.jsonl``: flow record của lần chạy. `schema_version` của flow record là **bộ đếm riêng**,
+  bắt đầu từ `1` (REQ-35.3), nên `1` ở đây không có nghĩa là "bản cũ".
+- `run.log` dài thêm: một dòng `config={…}` in ra ngay trước packet đầu tiên (REQ-36.4), một dòng
+  thống kê flow (REQ-35.5), và dòng `exit=`. Dòng `processed=…` của bài 1 **không đổi một ký tự** —
+  đó là cách đọc nhanh nhất để thấy bài 2 không làm lệch kết quả bài 1. Trích dẫn ở §4 bỏ dòng
+  `config=` cho gọn; nó giống nhau ở mọi test case vì mọi ca đều chạy bằng cấu hình mặc định
+  (Phụ lục J).
+
+Bản schema v1 tra lại bằng git, không phải giữ thêm tệp nào:
+
+```sh
+git show b41663b:TEST/Bai-tap-01/TC-01_tcp-handshake/output.jsonl | head -1
+```

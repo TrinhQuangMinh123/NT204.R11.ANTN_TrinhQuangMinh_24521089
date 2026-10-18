@@ -8,11 +8,19 @@ trực tiếp với chế độ đọc PCAP (`E2E-01`). Mỗi test case là mộ
 | `README.md` | kịch bản, yêu cầu được kiểm chứng, lệnh tái hiện, kết quả mong đợi + nhánh hỏng hay gặp, nhận xét |
 | `input*.pcap` | dữ liệu đầu vào đã commit (traffic sinh trong lab, hoặc PCAP dựng tay bằng script) |
 | `output*.jsonl` | kết quả: một dòng JSON cho mỗi packet |
-| `run.log` | đúng những gì chương trình in ra stdout/stderr, kèm dòng `exit=` ở các ca cần chứng minh mã thoát |
+| `flows*.jsonl` | flow record của lần chạy, một dòng cho mỗi flow đã đóng (thêm ở bài 2) |
+| `run.log` | đúng những gì chương trình in ra stdout/stderr, kèm dòng `exit=` |
 | `ket-qua.txt` | bản ghi kết quả dạng văn bản: lệnh, checksum đầu vào, stdout, và mọi event in nhiều dòng |
 
 `ket-qua.txt` là tệp để đọc trực tiếp, không phải chạy lại mới thấy; `output*.jsonl` là bản gốc
 một-dòng-một-event mà chương trình ghi ra.
+
+**Toàn bộ 14 ca đã được sinh lại ngày 2026-10-18 theo schema v2 của bài 2** (REQ-39.6): event có
+`schema_version` = `2` và ba khoá mới `decode`, `preprocess`, `flow`, thư mục có thêm `flows*.jsonl`,
+`run.log` có thêm dòng `config=` và dòng thống kê flow. Con số `processed=…` của bài 1 không đổi ở ca
+nào — bảng dưới vẫn là bảng của bài 1. Bản schema v1 tra lại bằng
+`git show b41663b:TEST/Bai-tap-01/<ca>/output.jsonl`; mục cuối trong `README.md` của mỗi ca nói rõ
+từng thứ đã đổi.
 
 ## Danh sách test case
 
@@ -40,7 +48,8 @@ Chạy lại một test case rồi so với bản đã commit — phải giống
 ```sh
 export HOST_UID=$(id -u) HOST_GID=$(id -g)
 TC=TEST/Bai-tap-01/TC-04_http-get
-docker compose run --rm idps-offline python main.py --pcap $TC/input.pcap -o $TC/output.jsonl
+docker compose run --rm idps-offline python main.py \
+    --pcap $TC/input.pcap -o $TC/output.jsonl --flow-output $TC/flows.jsonl
 git status --short $TC        # không in gì  →  khớp bản đã commit
 ```
 

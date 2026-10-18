@@ -7,7 +7,7 @@
 | Ngày ghi | 2026-09-28 |
 | Traffic | HTTP GET + HTTP POST + DNS query + phiên SMTP, attacker `10.10.0.10` → victim `10.20.0.10`, đi xuyên sensor |
 | Kết quả | 42 packet, hai đường cùng ra `processed=42 unknown=0 malformed=0`, **0 dòng khác biệt** |
-| `md5sum input.pcap` | `4cd3335efbe6098d5117f89e14790e81` |
+| `md5sum input.pcap` | `6c1f62e66a6e90aeab3767ff6be4c5ce` |
 
 ## 1. Kịch bản
 
@@ -58,7 +58,8 @@ IDPS=$(docker compose ps -q idps)
 
 # 1. Sensor bắt live trên int0. PID ghi ra file để dừng đúng tiến trình python.
 docker compose exec -T idps sh -c \
-    'python main.py --interface int0 -o /tmp/live.jsonl & echo $! > /tmp/live.pid; wait' \
+    'python main.py --interface int0 -o /tmp/live.jsonl \
+         --flow-output /tmp/live-flows.jsonl & echo $! > /tmp/live.pid; wait' \
     > /tmp/live.out 2>&1 &
 LIVE=$!
 
@@ -91,13 +92,14 @@ echo "live exit=$live_code" >> $TC/run.log
 
 # 5. Cùng chuỗi packet đó, lần này qua đường PCAP.
 docker compose run --rm idps-offline python main.py \
-    --pcap $TC/input.pcap -o $TC/pcap.jsonl > /tmp/pcap.out 2>&1
+    --pcap $TC/input.pcap -o $TC/pcap.jsonl --flow-output $TC/flows.jsonl \
+    > /tmp/pcap.out 2>&1
 pcap_code=$?
 grep -v '^ *Container ' /tmp/pcap.out | sed 's/^/pcap /' >> $TC/run.log
 echo "pcap exit=$pcap_code" >> $TC/run.log
 
-# 6. So sánh sau khi bỏ ba trường phụ thuộc lần chạy (§6).
-STRIP='s/^{"schema_version":1,"packet_id":[0-9]*,"timestamp":"[^"]*","source":"[a-z]*",/{/'
+# 6. So sánh sau khi bỏ bốn trường phụ thuộc lần chạy (§6).
+STRIP='s/^{"schema_version":2,"packet_id":[0-9]*,"timestamp":"[^"]*","source":"[a-z]*",/{/; s/"ts_usec":[0-9]*/"ts_usec":0/'
 sed "$STRIP" $TC/live.jsonl > /tmp/live.stripped
 sed "$STRIP" $TC/pcap.jsonl > /tmp/pcap.stripped
 diff /tmp/live.stripped /tmp/pcap.stripped
@@ -132,23 +134,26 @@ Sáu chi tiết của khối lệnh, mỗi cái sửa một cách hỏng cụ th
 
 Điều kiện dừng của T11.1: thư mục có `live.jsonl`, `input.pcap`, `pcap.jsonl`, `run.log`, `README.md`;
 lệnh so sánh in **0 khác biệt** ở mọi trường còn lại sau khi bỏ `packet_id`, `timestamp`, `source`.
+Sinh lại cho schema v2 (§9) thêm `flows.jsonl` và thêm `preprocess.ts_usec` vào danh sách bỏ.
 
 ## 4. Kết quả thực tế
 
 ```sh
-$ cat TEST/Bai-tap-01/E2E-01_live-vs-pcap/run.log
+$ grep -v 'config=' TEST/Bai-tap-01/E2E-01_live-vs-pcap/run.log
 live processed=42 unknown=0 malformed=0
+live flows_created=4 flows_closed=4 close.end_of_run=4 decode_errors=0 preprocess_errors=0 flow_errors=0
 live exit=0
 pcap processed=42 unknown=0 malformed=0
+pcap flows_created=4 flows_closed=4 close.end_of_run=4 decode_errors=0 preprocess_errors=0 flow_errors=0
 pcap exit=0
 diff lines=0
 $ wc -c TEST/Bai-tap-01/E2E-01_live-vs-pcap/live.jsonl TEST/Bai-tap-01/E2E-01_live-vs-pcap/pcap.jsonl
-35526 live.jsonl
-35526 pcap.jsonl
+68030 live.jsonl
+68030 pcap.jsonl
 ```
 
 `diff lines=0` → **đạt**. Hai tệp còn bằng nhau **từng byte một** về tổng độ dài, và 42 dòng chỉ khác
-nhau ở đúng ba trường đã bỏ.
+nhau ở đúng bốn trường đã bỏ.
 
 Mạnh hơn điều kiện dừng đòi: nếu **giữ** `packet_id` và chỉ bỏ `timestamp` với `source` thì `diff` vẫn
 rỗng — tức hai đường không chỉ ra cùng nội dung mà còn **cùng số lượng và cùng thứ tự** packet:
@@ -236,33 +241,39 @@ một bề mặt tấn công thêm (§8.3). Một công cụ chỉ dùng để �
 Thay đổi này đã ghi lại ở đây thay vì sửa lặng lẽ, vì khi vấn đáp phải bảo vệ được **cả hai**: vì sao
 kế hoạch ban đầu không đo được điều nó muốn đo, và vì sao cách thay thế đo đúng.
 
-## 6. Ba trường bị loại khỏi phép so sánh
+## 6. Bốn trường bị loại khỏi phép so sánh
 
 `STRIP` cắt đúng phần đầu cố định của mỗi dòng. Được phép cắt bằng `sed` vì NFR-2 bảo đảm **thứ tự khoá
 trong JSON là cố định** (`new_event()` dựng đủ khoá theo thứ tự §5.4, `dict` của Python giữ thứ tự chèn),
 nên `packet_id`, `timestamp`, `source` luôn là khoá số 2, 3, 4 — không cần công cụ đọc JSON nào.
-`schema_version` **không** bị cắt: nó phải giống nhau, và nó giống nhau.
+`schema_version` **không** bị cắt: nó phải giống nhau, và nó giống nhau (bằng `2` ở cả hai đường).
+
+Trường thứ tư, `preprocess.ts_usec`, do bài 2 thêm vào và **không** nằm ở phần đầu dòng, nên nó được
+thay bằng `0` chứ không bị cắt theo vị trí. Nó là **cùng một mốc thời gian** với `timestamp`, chỉ khác
+dạng (số nguyên micro giây), nên bỏ `timestamp` mà giữ nó thì phép so sánh lại đo đồng hồ của hai tap
+— đó đúng là cách phép so sánh này hỏng lần đầu khi chạy lại ở T8.2.
 
 | Trường | Vì sao phải bỏ |
 |---|---|
 | `source` | Bằng định nghĩa: `"live"` vs `"pcap"`. Trường này tồn tại chính là để module bài sau biết event đến từ đâu; nó khác nhau là **mục đích**, không phải lỗi |
 | `packet_id` | Là số đếm từ 1 **trong một lần chạy**. Sensor live có thể đã chạy từ trước và đếm tiếp; chỉ ở test này hai con số mới trùng nhau vì hai tap thấy đúng cùng tập frame (§4) |
 | `timestamp` | Hai đường lấy nhãn thời gian bằng hai cơ chế khác nhau — xem dưới |
+| `preprocess.ts_usec` | Chính `timestamp` đó dạng số nguyên micro giây (bài 2, REQ-27.4) — lệch vì cùng một lý do |
 
 Đo chênh lệch `timestamp` của từng cặp event (đơn vị micro giây, live − pcap):
 
 | Chênh lệch | Số event |
 |---|---|
-| 0 | 31 |
+| 0 | 32 |
 | ±1 | 6 |
-| −11, −31, −34, −38, −38 | 5 |
+| −2, −3, −3, −21 | 4 |
 
-**37/42 event lệch không quá 1 µs** — đúng giới hạn mà docstring của `LiveSource.frames()` đã nêu trước
+**38/42 event lệch không quá 1 µs** — đúng giới hạn mà docstring của `LiveSource.frames()` đã nêu trước
 khi đo: Scapy trả nhãn thời gian dạng `float` (`tv_sec + tv_nsec * 1e-9`), mà ở mốc thời gian hiện nay
 (≈1.77×10⁹ giây) một `double` chỉ còn phân giải cỡ 0,4 µs, rồi `int(ts * 1_000_000)` cắt xuống. Bản PCAP
 thì đi qua số nguyên micro giây của libpcap. Hai đường làm tròn khác nhau → lệch 0 hoặc 1 µs.
 
-**5 event lệch 11–38 µs thì float không giải thích được**, và đây là chỗ phải nói thẳng giới hạn của
+**4 event lệch 2–21 µs thì float không giải thích được**, và đây là chỗ phải nói thẳng giới hạn của
 phép đo: hai tap đọc nhãn thời gian qua hai đường khác nhau của kernel — Scapy qua dữ liệu phụ trợ
 `SO_TIMESTAMPNS` của `recvmsg` (đã kiểm: `getsockopt(SOL_SOCKET, SO_TIMESTAMPNS)` trên socket của
 `LiveSource` trả về `1`, nên **không** phải trường hợp Scapy rơi về `time.time()`), libpcap qua trường
@@ -321,3 +332,26 @@ Hai giới hạn của bằng chứng này, phải tự nói ra trước khi b�
   nghĩa là `main.py` nhận SIGTERM, ném `KeyboardInterrupt`, Runner đóng sink trong `finally`, thống kê in
   ra **sau** khi file đã đóng — nên `processed=42` trong `run.log` và 42 dòng trong `live.jsonl` không thể
   lệch nhau (REQ-13.5, REQ-20.3).
+
+## 9. Sinh lại theo schema v2 (bài 2 — T8.2, 2026-10-18)
+
+Test case này được chạy lại **trọn kịch bản**, kể cả bước bắt gói, vì đường live không sinh lại được
+từ tệp: `live.jsonl` phải đến từ một lần bắt thật. Vì vậy `input.pcap` là một lần bắt mới (md5 ở bảng
+đầu file đã cập nhật), còn `pcap.jsonl` và `flows.jsonl` thì sinh lại từ nó được (REQ-39.7).
+
+Bốn thứ đổi so với lần chạy của bài 1:
+
+- `live.jsonl`, `pcap.jsonl`: `schema_version` `2` và ba khoá mới `decode`, `preprocess`, `flow`.
+- thêm `flows.jsonl` của **đường PCAP**. Đường live ghi flow record vào `/tmp` trong container và
+  không commit: hai tap đóng dấu thời gian lệch nhau cỡ micro giây (§6), nên mọi trường thời gian của
+  flow record hai đường đều lệch — so được thì phải bỏ gần hết record, và REQ-3.2 nói về **event**.
+- `run.log` thêm dòng `config=` và dòng thống kê flow cho mỗi đường.
+- `STRIP` bỏ **bốn** trường thay vì ba: `preprocess.ts_usec` là bản số nguyên của `timestamp` nên
+  phải bỏ cùng nó (§6). Lần chạy lại đầu tiên ở T8.2 quên trường này và ra `diff lines=44` — bốn
+  mươi bốn dòng đó chỉ là lệch 1 µs của đồng hồ, không phải lệch bóc tách.
+
+Bản schema v1 tra lại bằng git:
+
+```sh
+git show b41663b:TEST/Bai-tap-01/E2E-01_live-vs-pcap/pcap.jsonl | head -1
+```
