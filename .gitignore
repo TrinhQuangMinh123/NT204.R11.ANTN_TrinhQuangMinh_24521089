@@ -13,4 +13,6 @@ __pycache__/
 CLAUDE.md
 docs/
 Bai-tap-01_Packet_Capture_Parser_IDS.pdf
-# Lưu ý: KHÔNG ignore *.log và *.pcap — đây là kết quả test cần commit trong TEST/
+# Lưu ý: KHÔNG ignore *.log, *.pcap và flows*.jsonl — đều là kết quả test phải commit
+# trong TEST/ (C-26). Tệp events.jsonl / flows.jsonl sinh ra ở gốc repo do chạy thiếu
+# -o / --flow-output thì xoá bằng tay, không ignore: ignore đi thì lần sau không ai thấy.

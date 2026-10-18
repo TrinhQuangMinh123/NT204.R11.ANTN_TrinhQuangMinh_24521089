@@ -67,6 +67,7 @@ xoá lúc khởi động. Kiểm chứng: tắt `idps` thì `curl` từ attacker
 | `python:3.12.14-slim` (image cảm biến) | `Dockerfile` |
 | `scapy==2.7.0` — **chỉ** dùng để lấy bytes thô + nhãn thời gian (`recv_raw`, `RawPcapReader`); không dùng bộ bóc tách của nó | `requirements.txt` |
 | `pytest==9.1.1` | `requirements.txt` |
+| `idps-config.json` — ngưỡng hết hạn flow theo trạng thái + bốn giới hạn bộ nhớ của bài 2 | giá trị mặc định ở `idps/process/config.py`, bản ghi đè ở `idps-config.json` |
 | `debian:13-slim` (image `attacker`, `victim`) | `lab/attacker/Dockerfile`, `lab/victim/Dockerfile` |
 
 Mọi parser (Ethernet, IPv4, TCP, UDP, HTTP, DNS, SMTP) đều tự viết bằng `struct` và phép so sánh biên,
@@ -80,8 +81,12 @@ idps/capture/           live.py (AF_PACKET), pcap.py (đọc file PCAP)  ← nơ
 idps/core/              frame.py, event.py, runner.py, sink.py, stats.py
 idps/decode/            ethernet.py → ipv4.py → tcp.py / udp.py → detector.py → http.py / dns.py / smtp.py
                         pipeline.py (process_frame: một frame → một event), common.py (ParseResult, need)
-idps/output/jsonl.py    ghi JSON Lines, flush từng dòng
-tests/                  595 test; tests/tools/make_bad_pcaps.py sinh PCAP lỗi cho TC-11/TC-12
+idps/process/           decoder.py → preprocessor.py → flow.py: ba module bài 2, nối vào pipeline
+                        qua ProcessingChain (chain.py). codecs.py (bốn phép giải mã), config.py,
+                        reassembly.py (gom byte pha DATA của SMTP). KHÔNG import capture/decode
+idps/output/jsonl.py    ghi JSON Lines, flush từng dòng — dùng cho cả event và flow record
+idps-config.json        ngưỡng và giới hạn của bài 2; ghi đè bằng `--config` / `--set`
+tests/                  823 test; tests/tools/ sinh PCAP lỗi và `ket-qua.txt` của các test case
 TEST/Bai-tap-01/        bằng chứng test bài 1: 13 TC + 1 E2E, mỗi test case một thư mục
 TEST/Bai-tap-02/        bằng chứng test bài 2: T01…T14, mỗi test case một thư mục
 ```
@@ -102,7 +107,23 @@ docker compose up -d idps attacker victim     # chỉ cần khi muốn sinh traf
 Chế độ PCAP (không cần mạng, không cần quyền gì):
 
 ```sh
-docker compose run --rm idps-offline python main.py --pcap <file.pcap> -o <out.jsonl>
+docker compose run --rm idps-offline python main.py --pcap <file.pcap> \
+    -o <out.jsonl> --flow-output <flows.jsonl>
+```
+
+Một lần chạy ghi **hai** tệp, hai schema khác nhau: `-o` nhận event (một dòng cho mỗi packet),
+`--flow-output` nhận flow record (một dòng cho mỗi flow đã đóng). Không truyền thì mặc định là
+`events.jsonl` và `flows.jsonl` **trong thư mục làm việc**.
+
+Cấu hình (bài 2): không có `--config` thì chương trình đọc `idps-config.json` ở thư mục làm việc nếu
+tệp đó tồn tại, không thì dùng mặc định trong mã. `--set` ghi đè từng tham số và lặp lại được; cấu
+hình thực sự đã dùng được in ra một dòng `config={…}` ngay trước packet đầu tiên, nên đọc `run.log`
+là biết lần chạy đó dùng ngưỡng nào:
+
+```sh
+docker compose run --rm idps-offline python main.py --pcap <file.pcap> \
+    -o <out.jsonl> --flow-output <flows.jsonl> \
+    --config idps-config.json --set tcp.new=5 --set max_active_flows=64
 ```
 
 Chế độ live trên cảm biến (`docker compose exec -T` **không** truyền tín hiệu vào container, nên PID
@@ -111,44 +132,52 @@ kê, exit 0):
 
 ```sh
 docker compose exec -T idps sh -c \
-    'python main.py --interface int0 -o /tmp/live.jsonl & echo $! > /tmp/live.pid; wait'
+    'python main.py --interface int0 -o /tmp/live.jsonl \
+         --flow-output /tmp/live-flows.jsonl & echo $! > /tmp/live.pid; wait'
 # ... sinh traffic ở cửa sổ khác, rồi:
 docker compose exec -T idps sh -c 'kill -TERM $(cat /tmp/live.pid)'
 docker compose exec -T idps cat /tmp/live.jsonl > live.jsonl
 ```
 
+`--flow-output` ở đây là **bắt buộc chứ không phải tuỳ chọn**: thư mục làm việc của container `idps`
+là `/app`, tức gốc repo qua bind mount, nên bỏ cờ này thì lần chạy live ghi `flows.jsonl` thẳng vào
+repo.
+
 Bộ test:
 
 ```sh
-docker compose run --rm idps-offline python -m pytest -q      # 595 passed
+docker compose run --rm idps-offline python -m pytest -q      # 823 passed
 ```
 
 ### 2.6 Chạy lại một test case
 
 Mỗi test case là một thư mục con của `TEST/Bai-tap-01/` (bài 1) hoặc `TEST/Bai-tap-02/` (bài 2), gồm
-`input*.pcap` (đầu vào đã commit), `output*.jsonl` (+ `flows*.jsonl` ở bài 2), `run.log`, `ket-qua.txt`
+`input*.pcap` (đầu vào đã commit), `output*.jsonl`, `flows*.jsonl`, `run.log`, `ket-qua.txt`
 (bản ghi kết quả dạng văn bản để đọc trực tiếp) và `README.md` mô tả kịch bản + cách tái hiện. Chạy lại
 một test case là chạy lại đúng file PCAP đó và so sánh — kết quả phải giống **từng byte**:
 
 ```sh
 TC=TEST/Bai-tap-01/TC-04_http-get
-docker compose run --rm idps-offline python main.py --pcap $TC/input.pcap -o $TC/output.jsonl
+docker compose run --rm idps-offline python main.py --pcap $TC/input.pcap \
+    -o $TC/output.jsonl --flow-output $TC/flows.jsonl
 git status --short $TC        # không in gì  →  output khớp từng byte với bản đã commit
 ```
 
-Chạy lại **toàn bộ** bằng chứng bài 1 (16 tệp output của 14 test case):
+Chạy lại **toàn bộ** bằng chứng bài 1 (16 tệp event + 16 tệp flow của 14 test case — bằng chứng bài 1
+đã được sinh lại theo schema v2, xem `TEST/Bai-tap-01/README.md`):
 
 ```sh
 for f in TEST/Bai-tap-01/*/input*.pcap; do
     d=$(dirname "$f"); b=$(basename "$f" .pcap)
     case "$d" in *E2E-01*) out="$d/pcap.jsonl";; *) out="$d/${b/input/output}.jsonl";; esac
-    docker compose run --rm idps-offline python main.py --pcap "$f" -o "$out" > /dev/null
+    docker compose run --rm idps-offline python main.py --pcap "$f" \
+        -o "$out" --flow-output "$d/${b/input/flows}.jsonl" > /dev/null
 done
-git status --short TEST/Bai-tap-01/     # rỗng  →  cả 16 tệp khớp từng byte
+git status --short TEST/Bai-tap-01/     # rỗng  →  cả 32 tệp khớp từng byte
 ```
 
-Bài 2 thêm `--flow-output`, và T12 phải truyền `--set tcp.new=1` (test case đó đo chính ngưỡng hết hạn
-— chạy bằng ngưỡng mặc định 60 giây thì không flow nào rời bảng):
+Bài 2 cũng chạy như vậy, chỉ thêm `--set tcp.new=1` cho T12 (test case đó đo chính ngưỡng hết hạn —
+chạy bằng ngưỡng mặc định 60 giây thì không flow nào rời bảng):
 
 ```sh
 for f in TEST/Bai-tap-02/*/input*.pcap; do
@@ -177,14 +206,19 @@ gói trực tiếp, nên nhãn thời gian và số hiệu cổng của lần ch
 | 1 | Thu thập packet | ☑ | `idps/capture/live.py` (AF_PACKET), `idps/capture/pcap.py`; live và PCAP cho cùng kết quả — `TEST/Bai-tap-01/E2E-01_live-vs-pcap/` |
 | 2 | Parser TCP, UDP | ☑ | `idps/decode/tcp.py`, `udp.py` (và `ethernet.py`, `ipv4.py` bên dưới); TC-01, TC-02, TC-03 |
 | 3 | Parser DNS, HTTP | ☑ | `idps/decode/http.py`, `dns.py`, thêm `smtp.py` ngoài yêu cầu; TC-04…TC-08, TC-09, TC-10, TC-13 |
-| 4 | Trích xuất feature | ☐ | bài sau; mọi event đã có đủ 5-tuple để ghép theo flow |
+| 4 | Trích xuất feature | ☑ | bài 2: `idps/process/decoder.py` (giải mã), `preprocessor.py` (kiểm tra + chuẩn hoá), `flow.py` (gom flow, thống kê packet/byte/cờ theo chiều); 14 test case trong `TEST/Bai-tap-02/`. Đặc trưng riêng của từng luật phát hiện thì bài sau thêm |
 | 5 | Phát hiện port scan | ☐ | bài sau |
 | 6 | Cảnh báo và ghi log | ☐ | bài sau; bài 1 đã có bộ ghi JSON Lines `idps/output/jsonl.py` |
 | 7 | Chức năng chặn (IPS) | ☐ | bài sau; sẽ cần thêm capability `NET_ADMIN` cho cảm biến |
 | 8 | Test cases | ☑ | bài 1: 14 test case trong `TEST/Bai-tap-01/` (13 TC + 1 E2E) · bài 2: 14 test case trong `TEST/Bai-tap-02/` (T01…T14) |
 
 Packet lạ và packet hỏng cũng có bằng chứng riêng: TC-11 (`UNKNOWN` ở cả bốn tầng), TC-12 (10 loại lỗi,
-0 lỗi `internal`, exit 0).
+0 lỗi `internal`, exit 0), và ở bài 2 là T04/T06/T14 (byte không hợp lệ UTF-8, thiếu field, event hỏng —
+cả ba vẫn exit 0 và **0** lỗi của bốn tầng `decoder`/`preprocessor`/`flow`/`internal`).
+
+Bài 2 giữ nguyên hành vi bài 1 và chỉ nối thêm ba module vào điểm gắn đã có: `idps/capture/` và
+`idps/decode/` **không đổi một dòng** (có test quét mã nguồn giữ điều đó — `tests/test_layering.py`),
+event lên `schema_version` = 2 với ba khoá mới `decode`, `preprocess`, `flow`.
 
 ## 4. Quy trình phát triển
 
