@@ -1,0 +1,1322 @@
+==============================================================================
+TEST CASE : T06_missing-field
+BÀI TẬP   : Bai-tap-02
+THƯ MỤC   : TEST/Bai-tap-02/T06_missing-field
+==============================================================================
+
+[1] LỆNH CHẠY LẠI
+------------------------------------------------------------------------------
+export HOST_UID=$(id -u) HOST_GID=$(id -g)
+TC=TEST/Bai-tap-02/T06_missing-field
+docker compose run --rm idps-offline python main.py \
+    --pcap $TC/input.pcap -o $TC/output.jsonl --flow-output $TC/flows.jsonl
+
+[2] ĐẦU VÀO
+------------------------------------------------------------------------------
+input.pcap — 820 byte
+    md5    0ec8ea921fd1dbbe544da1e9fff55e72
+    sha256 5e711ae30ae25d8bbc18e9fa5197e62d416ee541e489a1852d2c953822c30139
+
+[3] CHƯƠNG TRÌNH IN RA (run.log, nguyên văn)
+------------------------------------------------------------------------------
+config={"max_active_flows":10000,"max_decode_bytes":65536,"max_reassembly_bytes":1048576,"max_reassembly_total_bytes":16777216,"missing_data_policy":"mark","tcp.closed":120,"tcp.established":3600,"tcp.new":60,"udp.established":300,"udp.new":30}
+processed=10 unknown=0 malformed=10
+flows_created=3 flows_closed=3 close.end_of_run=3 decode_errors=0 preprocess_errors=0 flow_errors=0
+exit=0
+
+[4] KẾT QUẢ — output.jsonl
+------------------------------------------------------------------------------
+output.jsonl — 10 dòng, mỗi dòng một event  (md5 ca1786b0697a3b485c1cf1cba5fc1355)
+
+-- dòng 1/10 -----------------------------------------------------------------
+{
+  "schema_version": 2,
+  "packet_id": 1,
+  "timestamp": "2026-09-28T00:00:00.000000Z",
+  "source": "pcap",
+  "cap_len": 26,
+  "wire_len": 26,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "IPv4",
+  "src_ip": null,
+  "dst_ip": null,
+  "transport_proto": null,
+  "src_port": null,
+  "dst_port": null,
+  "app_proto": null,
+  "detect_method": null,
+  "status": "malformed",
+  "errors": [
+    {
+      "layer": "ipv4",
+      "reason": "ipv4 header needs 20 bytes, got 12"
+    }
+  ],
+  "ethernet": {
+    "src_mac": "02:42:0a:0a:00:0a",
+    "dst_mac": "02:42:0a:0a:00:fe",
+    "ethertype": 2048
+  },
+  "ipv4": null,
+  "tcp": null,
+  "udp": null,
+  "app": null,
+  "decode": {
+    "status": "not_applicable",
+    "reasons": [],
+    "uri": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "query": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_form": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_text": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "mime": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    }
+  },
+  "preprocess": {
+    "status": "partial",
+    "action": "marked",
+    "reasons": [
+      "upstream_status=malformed"
+    ],
+    "transport_proto": null,
+    "app_proto": null,
+    "src_ip": null,
+    "dst_ip": null,
+    "dns_names": [],
+    "http_host": null,
+    "http_header_names": [],
+    "path": null,
+    "query_string": null,
+    "ts_usec": 1790553600000000
+  },
+  "flow": {
+    "flow_id": null,
+    "direction": null,
+    "state": null,
+    "reasons": [
+      "no_five_tuple: transport_proto=None"
+    ]
+  }
+}
+-- dòng 2/10 -----------------------------------------------------------------
+{
+  "schema_version": 2,
+  "packet_id": 2,
+  "timestamp": "2026-09-28T00:00:00.001000Z",
+  "source": "pcap",
+  "cap_len": 54,
+  "wire_len": 54,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "IPv4",
+  "src_ip": "10.10.0.10",
+  "dst_ip": "10.20.0.10",
+  "transport_proto": null,
+  "src_port": null,
+  "dst_port": null,
+  "app_proto": null,
+  "detect_method": null,
+  "status": "malformed",
+  "errors": [
+    {
+      "layer": "ipv4",
+      "reason": "ipv4 ihl=3 is below minimum 5 (header would be 12 bytes)"
+    }
+  ],
+  "ethernet": {
+    "src_mac": "02:42:0a:0a:00:0a",
+    "dst_mac": "02:42:0a:0a:00:fe",
+    "ethertype": 2048
+  },
+  "ipv4": {
+    "version": 4,
+    "ihl": 3,
+    "total_length": 40,
+    "identification": 4660,
+    "df": true,
+    "mf": false,
+    "fragment_offset": 0,
+    "ttl": 64,
+    "protocol": 6,
+    "is_fragment": false
+  },
+  "tcp": null,
+  "udp": null,
+  "app": null,
+  "decode": {
+    "status": "not_applicable",
+    "reasons": [],
+    "uri": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "query": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_form": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_text": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "mime": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    }
+  },
+  "preprocess": {
+    "status": "partial",
+    "action": "marked",
+    "reasons": [
+      "upstream_status=malformed"
+    ],
+    "transport_proto": null,
+    "app_proto": null,
+    "src_ip": "10.10.0.10",
+    "dst_ip": "10.20.0.10",
+    "dns_names": [],
+    "http_host": null,
+    "http_header_names": [],
+    "path": null,
+    "query_string": null,
+    "ts_usec": 1790553600001000
+  },
+  "flow": {
+    "flow_id": null,
+    "direction": null,
+    "state": null,
+    "reasons": [
+      "no_five_tuple: transport_proto=None"
+    ]
+  }
+}
+-- dòng 3/10 -----------------------------------------------------------------
+{
+  "schema_version": 2,
+  "packet_id": 3,
+  "timestamp": "2026-09-28T00:00:00.002000Z",
+  "source": "pcap",
+  "cap_len": 54,
+  "wire_len": 54,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "IPv4",
+  "src_ip": "10.10.0.10",
+  "dst_ip": "10.20.0.10",
+  "transport_proto": null,
+  "src_port": null,
+  "dst_port": null,
+  "app_proto": null,
+  "detect_method": null,
+  "status": "malformed",
+  "errors": [
+    {
+      "layer": "ipv4",
+      "reason": "ipv4 total_length=200 exceeds available 40 bytes"
+    }
+  ],
+  "ethernet": {
+    "src_mac": "02:42:0a:0a:00:0a",
+    "dst_mac": "02:42:0a:0a:00:fe",
+    "ethertype": 2048
+  },
+  "ipv4": {
+    "version": 4,
+    "ihl": 5,
+    "total_length": 200,
+    "identification": 4660,
+    "df": true,
+    "mf": false,
+    "fragment_offset": 0,
+    "ttl": 64,
+    "protocol": 6,
+    "is_fragment": false
+  },
+  "tcp": null,
+  "udp": null,
+  "app": null,
+  "decode": {
+    "status": "not_applicable",
+    "reasons": [],
+    "uri": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "query": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_form": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_text": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "mime": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    }
+  },
+  "preprocess": {
+    "status": "partial",
+    "action": "marked",
+    "reasons": [
+      "upstream_status=malformed"
+    ],
+    "transport_proto": null,
+    "app_proto": null,
+    "src_ip": "10.10.0.10",
+    "dst_ip": "10.20.0.10",
+    "dns_names": [],
+    "http_host": null,
+    "http_header_names": [],
+    "path": null,
+    "query_string": null,
+    "ts_usec": 1790553600002000
+  },
+  "flow": {
+    "flow_id": null,
+    "direction": null,
+    "state": null,
+    "reasons": [
+      "no_five_tuple: transport_proto=None"
+    ]
+  }
+}
+-- dòng 4/10 -----------------------------------------------------------------
+{
+  "schema_version": 2,
+  "packet_id": 4,
+  "timestamp": "2026-09-28T00:00:00.003000Z",
+  "source": "pcap",
+  "cap_len": 54,
+  "wire_len": 54,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "IPv4",
+  "src_ip": "10.10.0.10",
+  "dst_ip": "10.20.0.10",
+  "transport_proto": "TCP",
+  "src_port": 40470,
+  "dst_port": 80,
+  "app_proto": null,
+  "detect_method": null,
+  "status": "malformed",
+  "errors": [
+    {
+      "layer": "tcp",
+      "reason": "tcp data_offset=2 is below minimum 5 (header would be 8 bytes)"
+    }
+  ],
+  "ethernet": {
+    "src_mac": "02:42:0a:0a:00:0a",
+    "dst_mac": "02:42:0a:0a:00:fe",
+    "ethertype": 2048
+  },
+  "ipv4": {
+    "version": 4,
+    "ihl": 5,
+    "total_length": 40,
+    "identification": 4660,
+    "df": true,
+    "mf": false,
+    "fragment_offset": 0,
+    "ttl": 64,
+    "protocol": 6,
+    "is_fragment": false
+  },
+  "tcp": {
+    "src_port": 40470,
+    "dst_port": 80,
+    "seq": 1000,
+    "ack": 2000,
+    "data_offset": 2,
+    "flags": [
+      "PSH",
+      "ACK"
+    ],
+    "window": 8192,
+    "payload_len": 0,
+    "payload_b64": ""
+  },
+  "udp": null,
+  "app": null,
+  "decode": {
+    "status": "not_applicable",
+    "reasons": [],
+    "uri": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "query": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_form": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_text": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "mime": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    }
+  },
+  "preprocess": {
+    "status": "partial",
+    "action": "marked",
+    "reasons": [
+      "upstream_status=malformed"
+    ],
+    "transport_proto": "TCP",
+    "app_proto": null,
+    "src_ip": "10.10.0.10",
+    "dst_ip": "10.20.0.10",
+    "dns_names": [],
+    "http_host": null,
+    "http_header_names": [],
+    "path": null,
+    "query_string": null,
+    "ts_usec": 1790553600003000
+  },
+  "flow": {
+    "flow_id": 1,
+    "direction": "forward",
+    "state": "ESTABLISHED",
+    "reasons": [
+      "malformed_packet"
+    ]
+  }
+}
+-- dòng 5/10 -----------------------------------------------------------------
+{
+  "schema_version": 2,
+  "packet_id": 5,
+  "timestamp": "2026-09-28T00:00:00.004000Z",
+  "source": "pcap",
+  "cap_len": 54,
+  "wire_len": 54,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "IPv4",
+  "src_ip": "10.10.0.10",
+  "dst_ip": "10.20.0.10",
+  "transport_proto": "TCP",
+  "src_port": 40470,
+  "dst_port": 80,
+  "app_proto": null,
+  "detect_method": null,
+  "status": "malformed",
+  "errors": [
+    {
+      "layer": "tcp",
+      "reason": "tcp header declares 60 bytes (data_offset=15), got 20"
+    }
+  ],
+  "ethernet": {
+    "src_mac": "02:42:0a:0a:00:0a",
+    "dst_mac": "02:42:0a:0a:00:fe",
+    "ethertype": 2048
+  },
+  "ipv4": {
+    "version": 4,
+    "ihl": 5,
+    "total_length": 40,
+    "identification": 4660,
+    "df": true,
+    "mf": false,
+    "fragment_offset": 0,
+    "ttl": 64,
+    "protocol": 6,
+    "is_fragment": false
+  },
+  "tcp": {
+    "src_port": 40470,
+    "dst_port": 80,
+    "seq": 1000,
+    "ack": 2000,
+    "data_offset": 15,
+    "flags": [
+      "PSH",
+      "ACK"
+    ],
+    "window": 8192,
+    "payload_len": 0,
+    "payload_b64": ""
+  },
+  "udp": null,
+  "app": null,
+  "decode": {
+    "status": "not_applicable",
+    "reasons": [],
+    "uri": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "query": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_form": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_text": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "mime": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    }
+  },
+  "preprocess": {
+    "status": "partial",
+    "action": "marked",
+    "reasons": [
+      "upstream_status=malformed"
+    ],
+    "transport_proto": "TCP",
+    "app_proto": null,
+    "src_ip": "10.10.0.10",
+    "dst_ip": "10.20.0.10",
+    "dns_names": [],
+    "http_host": null,
+    "http_header_names": [],
+    "path": null,
+    "query_string": null,
+    "ts_usec": 1790553600004000
+  },
+  "flow": {
+    "flow_id": 1,
+    "direction": "forward",
+    "state": "ESTABLISHED",
+    "reasons": [
+      "malformed_packet"
+    ]
+  }
+}
+-- dòng 6/10 -----------------------------------------------------------------
+{
+  "schema_version": 2,
+  "packet_id": 6,
+  "timestamp": "2026-09-28T00:00:00.005000Z",
+  "source": "pcap",
+  "cap_len": 47,
+  "wire_len": 47,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "IPv4",
+  "src_ip": "10.10.0.10",
+  "dst_ip": "10.20.0.10",
+  "transport_proto": "UDP",
+  "src_port": 40470,
+  "dst_port": 53,
+  "app_proto": null,
+  "detect_method": null,
+  "status": "malformed",
+  "errors": [
+    {
+      "layer": "udp",
+      "reason": "udp length=100 does not match available 13 bytes"
+    }
+  ],
+  "ethernet": {
+    "src_mac": "02:42:0a:0a:00:0a",
+    "dst_mac": "02:42:0a:0a:00:fe",
+    "ethertype": 2048
+  },
+  "ipv4": {
+    "version": 4,
+    "ihl": 5,
+    "total_length": 33,
+    "identification": 4660,
+    "df": true,
+    "mf": false,
+    "fragment_offset": 0,
+    "ttl": 64,
+    "protocol": 17,
+    "is_fragment": false
+  },
+  "tcp": null,
+  "udp": {
+    "src_port": 40470,
+    "dst_port": 53,
+    "length": 100,
+    "payload_len": 0,
+    "payload_b64": ""
+  },
+  "app": null,
+  "decode": {
+    "status": "not_applicable",
+    "reasons": [],
+    "uri": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "query": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_form": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_text": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "mime": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    }
+  },
+  "preprocess": {
+    "status": "partial",
+    "action": "marked",
+    "reasons": [
+      "upstream_status=malformed"
+    ],
+    "transport_proto": "UDP",
+    "app_proto": null,
+    "src_ip": "10.10.0.10",
+    "dst_ip": "10.20.0.10",
+    "dns_names": [],
+    "http_host": null,
+    "http_header_names": [],
+    "path": null,
+    "query_string": null,
+    "ts_usec": 1790553600005000
+  },
+  "flow": {
+    "flow_id": 2,
+    "direction": "forward",
+    "state": "ACTIVE",
+    "reasons": [
+      "malformed_packet"
+    ]
+  }
+}
+-- dòng 7/10 -----------------------------------------------------------------
+{
+  "schema_version": 2,
+  "packet_id": 7,
+  "timestamp": "2026-09-28T00:00:00.006000Z",
+  "source": "pcap",
+  "cap_len": 86,
+  "wire_len": 86,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "IPv4",
+  "src_ip": "10.10.0.10",
+  "dst_ip": "10.20.0.10",
+  "transport_proto": "UDP",
+  "src_port": 53,
+  "dst_port": 40470,
+  "app_proto": "DNS",
+  "detect_method": "port+payload",
+  "status": "malformed",
+  "errors": [
+    {
+      "layer": "dns",
+      "reason": "dns answer 1/1: dns name starting at offset 28 has a compression pointer loop back to offset 28"
+    }
+  ],
+  "ethernet": {
+    "src_mac": "02:42:0a:0a:00:0a",
+    "dst_mac": "02:42:0a:0a:00:fe",
+    "ethertype": 2048
+  },
+  "ipv4": {
+    "version": 4,
+    "ihl": 5,
+    "total_length": 72,
+    "identification": 4660,
+    "df": true,
+    "mf": false,
+    "fragment_offset": 0,
+    "ttl": 64,
+    "protocol": 17,
+    "is_fragment": false
+  },
+  "tcp": null,
+  "udp": {
+    "src_port": 53,
+    "dst_port": 40470,
+    "length": 52,
+    "payload_len": 44,
+    "payload_b64": "EjSBgAABAAEAAAAABnZpY3RpbQNsYWIAAAEAAcAcAAEAAQAAASwABAoUAAo="
+  },
+  "app": {
+    "id": 4660,
+    "qr": "response",
+    "opcode": "QUERY",
+    "rcode": "NOERROR",
+    "qdcount": 1,
+    "ancount": 1,
+    "questions": [
+      {
+        "name": "victim.lab",
+        "type": "A"
+      }
+    ],
+    "answers": []
+  },
+  "decode": {
+    "status": "not_applicable",
+    "reasons": [],
+    "uri": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "query": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_form": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_text": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "mime": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    }
+  },
+  "preprocess": {
+    "status": "partial",
+    "action": "marked",
+    "reasons": [
+      "upstream_status=malformed"
+    ],
+    "transport_proto": "UDP",
+    "app_proto": "DNS",
+    "src_ip": "10.10.0.10",
+    "dst_ip": "10.20.0.10",
+    "dns_names": [
+      "victim.lab"
+    ],
+    "http_host": null,
+    "http_header_names": [],
+    "path": null,
+    "query_string": null,
+    "ts_usec": 1790553600006000
+  },
+  "flow": {
+    "flow_id": 3,
+    "direction": "forward",
+    "state": "ACTIVE",
+    "reasons": [
+      "malformed_packet"
+    ]
+  }
+}
+-- dòng 8/10 -----------------------------------------------------------------
+{
+  "schema_version": 2,
+  "packet_id": 8,
+  "timestamp": "2026-09-28T00:00:00.007000Z",
+  "source": "pcap",
+  "cap_len": 86,
+  "wire_len": 86,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "IPv4",
+  "src_ip": "10.10.0.10",
+  "dst_ip": "10.20.0.10",
+  "transport_proto": "UDP",
+  "src_port": 53,
+  "dst_port": 40470,
+  "app_proto": "DNS",
+  "detect_method": "port+payload",
+  "status": "malformed",
+  "errors": [
+    {
+      "layer": "dns",
+      "reason": "dns answer 2/5: dns name starting at offset 44 runs past the end of the payload at offset 44"
+    }
+  ],
+  "ethernet": {
+    "src_mac": "02:42:0a:0a:00:0a",
+    "dst_mac": "02:42:0a:0a:00:fe",
+    "ethertype": 2048
+  },
+  "ipv4": {
+    "version": 4,
+    "ihl": 5,
+    "total_length": 72,
+    "identification": 4660,
+    "df": true,
+    "mf": false,
+    "fragment_offset": 0,
+    "ttl": 64,
+    "protocol": 17,
+    "is_fragment": false
+  },
+  "tcp": null,
+  "udp": {
+    "src_port": 53,
+    "dst_port": 40470,
+    "length": 52,
+    "payload_len": 44,
+    "payload_b64": "EjSBgAABAAUAAAAABnZpY3RpbQNsYWIAAAEAAcAMAAEAAQAAASwABAoUAAo="
+  },
+  "app": {
+    "id": 4660,
+    "qr": "response",
+    "opcode": "QUERY",
+    "rcode": "NOERROR",
+    "qdcount": 1,
+    "ancount": 5,
+    "questions": [
+      {
+        "name": "victim.lab",
+        "type": "A"
+      }
+    ],
+    "answers": [
+      {
+        "name": "victim.lab",
+        "type": "A",
+        "ttl": 300,
+        "data": "10.20.0.10"
+      }
+    ]
+  },
+  "decode": {
+    "status": "not_applicable",
+    "reasons": [],
+    "uri": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "query": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_form": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_text": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "mime": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    }
+  },
+  "preprocess": {
+    "status": "partial",
+    "action": "marked",
+    "reasons": [
+      "upstream_status=malformed"
+    ],
+    "transport_proto": "UDP",
+    "app_proto": "DNS",
+    "src_ip": "10.10.0.10",
+    "dst_ip": "10.20.0.10",
+    "dns_names": [
+      "victim.lab",
+      "victim.lab"
+    ],
+    "http_host": null,
+    "http_header_names": [],
+    "path": null,
+    "query_string": null,
+    "ts_usec": 1790553600007000
+  },
+  "flow": {
+    "flow_id": 3,
+    "direction": "forward",
+    "state": "ACTIVE",
+    "reasons": [
+      "malformed_packet"
+    ]
+  }
+}
+-- dòng 9/10 -----------------------------------------------------------------
+{
+  "schema_version": 2,
+  "packet_id": 9,
+  "timestamp": "2026-09-28T00:00:00.008000Z",
+  "source": "pcap",
+  "cap_len": 109,
+  "wire_len": 109,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "IPv4",
+  "src_ip": "10.10.0.10",
+  "dst_ip": "10.20.0.10",
+  "transport_proto": "TCP",
+  "src_port": 40470,
+  "dst_port": 80,
+  "app_proto": "HTTP",
+  "detect_method": "port+payload",
+  "status": "malformed",
+  "errors": [
+    {
+      "layer": "http",
+      "reason": "http header line 3 cannot decode as ascii: byte 0xff at offset 8"
+    }
+  ],
+  "ethernet": {
+    "src_mac": "02:42:0a:0a:00:0a",
+    "dst_mac": "02:42:0a:0a:00:fe",
+    "ethertype": 2048
+  },
+  "ipv4": {
+    "version": 4,
+    "ihl": 5,
+    "total_length": 95,
+    "identification": 4660,
+    "df": true,
+    "mf": false,
+    "fragment_offset": 0,
+    "ttl": 64,
+    "protocol": 6,
+    "is_fragment": false
+  },
+  "tcp": {
+    "src_port": 40470,
+    "dst_port": 80,
+    "seq": 1000,
+    "ack": 2000,
+    "data_offset": 5,
+    "flags": [
+      "PSH",
+      "ACK"
+    ],
+    "window": 8192,
+    "payload_len": 55,
+    "payload_b64": "R0VUIC8gSFRUUC8xLjENCkhvc3Q6IDEwLjIwLjAuMTANClgtRXZpbDog//4gYmluYXJ5DQoNCg=="
+  },
+  "udp": null,
+  "app": {
+    "kind": "request",
+    "method": "GET",
+    "uri": "/",
+    "version": "HTTP/1.1",
+    "status_code": null,
+    "reason": null,
+    "headers": [
+      [
+        "Host",
+        "10.20.0.10"
+      ]
+    ],
+    "body_len": 0,
+    "body_b64": "",
+    "incomplete": false
+  },
+  "decode": {
+    "status": "ok",
+    "reasons": [],
+    "uri": {
+      "value": "/",
+      "rule": "F1+F4",
+      "status": "ok",
+      "reasons": []
+    },
+    "query": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_form": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_text": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "mime": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    }
+  },
+  "preprocess": {
+    "status": "partial",
+    "action": "marked",
+    "reasons": [
+      "upstream_status=malformed"
+    ],
+    "transport_proto": "TCP",
+    "app_proto": "HTTP",
+    "src_ip": "10.10.0.10",
+    "dst_ip": "10.20.0.10",
+    "dns_names": [],
+    "http_host": "10.20.0.10",
+    "http_header_names": [
+      "host"
+    ],
+    "path": "/",
+    "query_string": null,
+    "ts_usec": 1790553600008000
+  },
+  "flow": {
+    "flow_id": 1,
+    "direction": "forward",
+    "state": "ESTABLISHED",
+    "reasons": [
+      "malformed_packet"
+    ]
+  }
+}
+-- dòng 10/10 ----------------------------------------------------------------
+{
+  "schema_version": 2,
+  "packet_id": 10,
+  "timestamp": "2026-09-28T00:00:00.009000Z",
+  "source": "pcap",
+  "cap_len": 66,
+  "wire_len": 72,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "IPv4",
+  "src_ip": "10.10.0.10",
+  "dst_ip": "10.20.0.10",
+  "transport_proto": null,
+  "src_port": null,
+  "dst_port": null,
+  "app_proto": null,
+  "detect_method": null,
+  "status": "malformed",
+  "errors": [
+    {
+      "layer": "capture",
+      "reason": "truncated record"
+    },
+    {
+      "layer": "ipv4",
+      "reason": "ipv4 total_length=58 exceeds available 52 bytes"
+    }
+  ],
+  "ethernet": {
+    "src_mac": "02:42:0a:0a:00:0a",
+    "dst_mac": "02:42:0a:0a:00:fe",
+    "ethertype": 2048
+  },
+  "ipv4": {
+    "version": 4,
+    "ihl": 5,
+    "total_length": 58,
+    "identification": 4660,
+    "df": true,
+    "mf": false,
+    "fragment_offset": 0,
+    "ttl": 64,
+    "protocol": 6,
+    "is_fragment": false
+  },
+  "tcp": null,
+  "udp": null,
+  "app": null,
+  "decode": {
+    "status": "not_applicable",
+    "reasons": [],
+    "uri": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "query": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_form": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_text": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "mime": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    }
+  },
+  "preprocess": {
+    "status": "partial",
+    "action": "marked",
+    "reasons": [
+      "upstream_status=malformed"
+    ],
+    "transport_proto": null,
+    "app_proto": null,
+    "src_ip": "10.10.0.10",
+    "dst_ip": "10.20.0.10",
+    "dns_names": [],
+    "http_host": null,
+    "http_header_names": [],
+    "path": null,
+    "query_string": null,
+    "ts_usec": 1790553600009000
+  },
+  "flow": {
+    "flow_id": null,
+    "direction": null,
+    "state": null,
+    "reasons": [
+      "no_five_tuple: transport_proto=None"
+    ]
+  }
+}
+
+[5] KẾT QUẢ — flows.jsonl
+------------------------------------------------------------------------------
+flows.jsonl — 3 dòng, mỗi dòng một flow record  (md5 c7789a5854a7f422146c50a082e4085a)
+
+-- dòng 1/3 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "flow_id": 1,
+  "protocol": "TCP",
+  "application_protocol": "HTTP",
+  "endpoint_a": {
+    "ip": "10.10.0.10",
+    "port": 40470
+  },
+  "endpoint_b": {
+    "ip": "10.20.0.10",
+    "port": 80
+  },
+  "start_time": "2026-09-28T00:00:00.003000Z",
+  "last_seen": "2026-09-28T00:00:00.008000Z",
+  "close_time": "2026-09-28T00:00:00.008000Z",
+  "start_time_usec": 1790553600003000,
+  "last_seen_usec": 1790553600008000,
+  "duration_usec": 5000,
+  "packet_count": 3,
+  "byte_count": 217,
+  "forward_packet_count": 3,
+  "forward_byte_count": 217,
+  "backward_packet_count": 0,
+  "backward_byte_count": 0,
+  "payload_byte_count": 55,
+  "syn_count": 0,
+  "ack_count": 3,
+  "fin_count": 0,
+  "rst_count": 0,
+  "state": "ESTABLISHED",
+  "midstream": true,
+  "close_reason": "end_of_run",
+  "mails": [],
+  "reasons": [
+    "malformed_packets=3"
+  ]
+}
+-- dòng 2/3 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "flow_id": 2,
+  "protocol": "UDP",
+  "application_protocol": null,
+  "endpoint_a": {
+    "ip": "10.10.0.10",
+    "port": 40470
+  },
+  "endpoint_b": {
+    "ip": "10.20.0.10",
+    "port": 53
+  },
+  "start_time": "2026-09-28T00:00:00.005000Z",
+  "last_seen": "2026-09-28T00:00:00.005000Z",
+  "close_time": "2026-09-28T00:00:00.008000Z",
+  "start_time_usec": 1790553600005000,
+  "last_seen_usec": 1790553600005000,
+  "duration_usec": 0,
+  "packet_count": 1,
+  "byte_count": 47,
+  "forward_packet_count": 1,
+  "forward_byte_count": 47,
+  "backward_packet_count": 0,
+  "backward_byte_count": 0,
+  "payload_byte_count": 0,
+  "syn_count": 0,
+  "ack_count": 0,
+  "fin_count": 0,
+  "rst_count": 0,
+  "state": "ACTIVE",
+  "midstream": null,
+  "close_reason": "end_of_run",
+  "mails": [],
+  "reasons": [
+    "malformed_packets=1"
+  ]
+}
+-- dòng 3/3 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "flow_id": 3,
+  "protocol": "UDP",
+  "application_protocol": "DNS",
+  "endpoint_a": {
+    "ip": "10.10.0.10",
+    "port": 53
+  },
+  "endpoint_b": {
+    "ip": "10.20.0.10",
+    "port": 40470
+  },
+  "start_time": "2026-09-28T00:00:00.006000Z",
+  "last_seen": "2026-09-28T00:00:00.007000Z",
+  "close_time": "2026-09-28T00:00:00.008000Z",
+  "start_time_usec": 1790553600006000,
+  "last_seen_usec": 1790553600007000,
+  "duration_usec": 1000,
+  "packet_count": 2,
+  "byte_count": 172,
+  "forward_packet_count": 2,
+  "forward_byte_count": 172,
+  "backward_packet_count": 0,
+  "backward_byte_count": 0,
+  "payload_byte_count": 88,
+  "syn_count": 0,
+  "ack_count": 0,
+  "fin_count": 0,
+  "rst_count": 0,
+  "state": "ACTIVE",
+  "midstream": null,
+  "close_reason": "end_of_run",
+  "mails": [],
+  "reasons": [
+    "malformed_packets=2"
+  ]
+}
+
+[6] GHI CHÚ
+------------------------------------------------------------------------------
+Bản gốc một-dòng-một-bản-ghi nằm trong các tệp .jsonl cùng thư mục; mục
+KẾT QUẢ ở trên là chính các tệp đó in nhiều dòng, không sửa giá trị nào.
+Kịch bản, yêu cầu được kiểm chứng và điều kiện dừng: README.md cùng thư mục.
+Test case nhiều ca thì mục LỆNH CHẠY LẠI xếp theo tên tệp; thứ tự của lần chạy
+gốc đọc trong run.log.
+Tệp này do script ghép lại từ các tệp đã commit, nên sinh lại luôn ra kết quả
+giống từng byte:
+    python3 tests/tools/make_evidence.py TEST/Bai-tap-02/T06_missing-field
+    python3 tests/tools/make_evidence.py --check TEST/Bai-tap-02/T06_missing-field

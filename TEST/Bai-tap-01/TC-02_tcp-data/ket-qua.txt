@@ -1,0 +1,646 @@
+==============================================================================
+TEST CASE : TC-02_tcp-data
+BÀI TẬP   : Bai-tap-01
+THƯ MỤC   : TEST/Bai-tap-01/TC-02_tcp-data
+==============================================================================
+
+[1] LỆNH CHẠY LẠI
+------------------------------------------------------------------------------
+export HOST_UID=$(id -u) HOST_GID=$(id -g)
+TC=TEST/Bai-tap-01/TC-02_tcp-data
+docker compose run --rm idps-offline python main.py \
+    --pcap $TC/input.pcap -o $TC/output.jsonl
+
+[2] ĐẦU VÀO
+------------------------------------------------------------------------------
+input.pcap — 3185 byte
+    md5    bb4235637ef3f9a6e62b6d6aa39e287e
+    sha256 873f511990bde9147736d84754258670f5dcf2420fe8cc796ab77e67876f8a05
+
+[3] CHƯƠNG TRÌNH IN RA (run.log, nguyên văn)
+------------------------------------------------------------------------------
+processed=10 unknown=0 malformed=0
+
+[4] KẾT QUẢ — output.jsonl
+------------------------------------------------------------------------------
+output.jsonl — 10 dòng, mỗi dòng một event  (md5 3059d3803dc414e11b6313a29118ae8e)
+
+-- dòng 1/10 -----------------------------------------------------------------
+{
+  "schema_version": 1,
+  "packet_id": 1,
+  "timestamp": "2026-09-27T12:44:25.017915Z",
+  "source": "pcap",
+  "cap_len": 74,
+  "wire_len": 74,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "IPv4",
+  "src_ip": "10.10.0.10",
+  "dst_ip": "10.20.0.10",
+  "transport_proto": "TCP",
+  "src_port": 57410,
+  "dst_port": 80,
+  "app_proto": null,
+  "detect_method": null,
+  "status": "ok",
+  "errors": [],
+  "ethernet": {
+    "src_mac": "b2:51:94:ed:66:2b",
+    "dst_mac": "0a:11:b1:e1:cf:2a",
+    "ethertype": 2048
+  },
+  "ipv4": {
+    "version": 4,
+    "ihl": 5,
+    "total_length": 60,
+    "identification": 31066,
+    "df": true,
+    "mf": false,
+    "fragment_offset": 0,
+    "ttl": 64,
+    "protocol": 6,
+    "is_fragment": false
+  },
+  "tcp": {
+    "src_port": 57410,
+    "dst_port": 80,
+    "seq": 2875982551,
+    "ack": 0,
+    "data_offset": 10,
+    "flags": [
+      "SYN"
+    ],
+    "window": 64240,
+    "payload_len": 0,
+    "payload_b64": ""
+  },
+  "udp": null,
+  "app": null
+}
+-- dòng 2/10 -----------------------------------------------------------------
+{
+  "schema_version": 1,
+  "packet_id": 2,
+  "timestamp": "2026-09-27T12:44:25.017970Z",
+  "source": "pcap",
+  "cap_len": 74,
+  "wire_len": 74,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "IPv4",
+  "src_ip": "10.20.0.10",
+  "dst_ip": "10.10.0.10",
+  "transport_proto": "TCP",
+  "src_port": 80,
+  "dst_port": 57410,
+  "app_proto": null,
+  "detect_method": null,
+  "status": "ok",
+  "errors": [],
+  "ethernet": {
+    "src_mac": "0a:11:b1:e1:cf:2a",
+    "dst_mac": "b2:51:94:ed:66:2b",
+    "ethertype": 2048
+  },
+  "ipv4": {
+    "version": 4,
+    "ihl": 5,
+    "total_length": 60,
+    "identification": 0,
+    "df": true,
+    "mf": false,
+    "fragment_offset": 0,
+    "ttl": 63,
+    "protocol": 6,
+    "is_fragment": false
+  },
+  "tcp": {
+    "src_port": 80,
+    "dst_port": 57410,
+    "seq": 907853029,
+    "ack": 2875982552,
+    "data_offset": 10,
+    "flags": [
+      "SYN",
+      "ACK"
+    ],
+    "window": 65160,
+    "payload_len": 0,
+    "payload_b64": ""
+  },
+  "udp": null,
+  "app": null
+}
+-- dòng 3/10 -----------------------------------------------------------------
+{
+  "schema_version": 1,
+  "packet_id": 3,
+  "timestamp": "2026-09-27T12:44:25.018021Z",
+  "source": "pcap",
+  "cap_len": 66,
+  "wire_len": 66,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "IPv4",
+  "src_ip": "10.10.0.10",
+  "dst_ip": "10.20.0.10",
+  "transport_proto": "TCP",
+  "src_port": 57410,
+  "dst_port": 80,
+  "app_proto": null,
+  "detect_method": null,
+  "status": "ok",
+  "errors": [],
+  "ethernet": {
+    "src_mac": "b2:51:94:ed:66:2b",
+    "dst_mac": "0a:11:b1:e1:cf:2a",
+    "ethertype": 2048
+  },
+  "ipv4": {
+    "version": 4,
+    "ihl": 5,
+    "total_length": 52,
+    "identification": 31067,
+    "df": true,
+    "mf": false,
+    "fragment_offset": 0,
+    "ttl": 64,
+    "protocol": 6,
+    "is_fragment": false
+  },
+  "tcp": {
+    "src_port": 57410,
+    "dst_port": 80,
+    "seq": 2875982552,
+    "ack": 907853030,
+    "data_offset": 8,
+    "flags": [
+      "ACK"
+    ],
+    "window": 502,
+    "payload_len": 0,
+    "payload_b64": ""
+  },
+  "udp": null,
+  "app": null
+}
+-- dòng 4/10 -----------------------------------------------------------------
+{
+  "schema_version": 1,
+  "packet_id": 4,
+  "timestamp": "2026-09-27T12:44:25.018111Z",
+  "source": "pcap",
+  "cap_len": 2152,
+  "wire_len": 2152,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "IPv4",
+  "src_ip": "10.10.0.10",
+  "dst_ip": "10.20.0.10",
+  "transport_proto": "TCP",
+  "src_port": 57410,
+  "dst_port": 80,
+  "app_proto": "HTTP",
+  "detect_method": "port+payload",
+  "status": "ok",
+  "errors": [],
+  "ethernet": {
+    "src_mac": "b2:51:94:ed:66:2b",
+    "dst_mac": "0a:11:b1:e1:cf:2a",
+    "ethertype": 2048
+  },
+  "ipv4": {
+    "version": 4,
+    "ihl": 5,
+    "total_length": 2138,
+    "identification": 31068,
+    "df": true,
+    "mf": false,
+    "fragment_offset": 0,
+    "ttl": 64,
+    "protocol": 6,
+    "is_fragment": false
+  },
+  "tcp": {
+    "src_port": 57410,
+    "dst_port": 80,
+    "seq": 2875982552,
+    "ack": 907853030,
+    "data_offset": 8,
+    "flags": [
+      "PSH",
+      "ACK"
+    ],
+    "window": 502,
+    "payload_len": 2086,
+    "payload_b64": "R0VUIC8gSFRUUC8xLjENCkhvc3Q6IDEwLjIwLjAuMTANClVzZXItQWdlbnQ6IGN1cmwvOC4xNC4xDQpBY2NlcHQ6ICovKg0KWC1GaWxsZXI6IEFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBDQoNCg=="
+  },
+  "udp": null,
+  "app": {
+    "kind": "request",
+    "method": "GET",
+    "uri": "/",
+    "version": "HTTP/1.1",
+    "status_code": null,
+    "reason": null,
+    "headers": [
+      [
+        "Host",
+        "10.20.0.10"
+      ],
+      [
+        "User-Agent",
+        "curl/8.14.1"
+      ],
+      [
+        "Accept",
+        "*/*"
+      ],
+      [
+        "X-Filler",
+        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      ]
+    ],
+    "body_len": 0,
+    "body_b64": "",
+    "incomplete": false
+  }
+}
+-- dòng 5/10 -----------------------------------------------------------------
+{
+  "schema_version": 1,
+  "packet_id": 5,
+  "timestamp": "2026-09-27T12:44:25.018122Z",
+  "source": "pcap",
+  "cap_len": 66,
+  "wire_len": 66,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "IPv4",
+  "src_ip": "10.20.0.10",
+  "dst_ip": "10.10.0.10",
+  "transport_proto": "TCP",
+  "src_port": 80,
+  "dst_port": 57410,
+  "app_proto": null,
+  "detect_method": null,
+  "status": "ok",
+  "errors": [],
+  "ethernet": {
+    "src_mac": "0a:11:b1:e1:cf:2a",
+    "dst_mac": "b2:51:94:ed:66:2b",
+    "ethertype": 2048
+  },
+  "ipv4": {
+    "version": 4,
+    "ihl": 5,
+    "total_length": 52,
+    "identification": 1726,
+    "df": true,
+    "mf": false,
+    "fragment_offset": 0,
+    "ttl": 63,
+    "protocol": 6,
+    "is_fragment": false
+  },
+  "tcp": {
+    "src_port": 80,
+    "dst_port": 57410,
+    "seq": 907853030,
+    "ack": 2875984638,
+    "data_offset": 8,
+    "flags": [
+      "ACK"
+    ],
+    "window": 542,
+    "payload_len": 0,
+    "payload_b64": ""
+  },
+  "udp": null,
+  "app": null
+}
+-- dòng 6/10 -----------------------------------------------------------------
+{
+  "schema_version": 1,
+  "packet_id": 6,
+  "timestamp": "2026-09-27T12:44:25.018795Z",
+  "source": "pcap",
+  "cap_len": 305,
+  "wire_len": 305,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "IPv4",
+  "src_ip": "10.20.0.10",
+  "dst_ip": "10.10.0.10",
+  "transport_proto": "TCP",
+  "src_port": 80,
+  "dst_port": 57410,
+  "app_proto": "HTTP",
+  "detect_method": "port+payload",
+  "status": "ok",
+  "errors": [],
+  "ethernet": {
+    "src_mac": "0a:11:b1:e1:cf:2a",
+    "dst_mac": "b2:51:94:ed:66:2b",
+    "ethertype": 2048
+  },
+  "ipv4": {
+    "version": 4,
+    "ihl": 5,
+    "total_length": 291,
+    "identification": 1727,
+    "df": true,
+    "mf": false,
+    "fragment_offset": 0,
+    "ttl": 63,
+    "protocol": 6,
+    "is_fragment": false
+  },
+  "tcp": {
+    "src_port": 80,
+    "dst_port": 57410,
+    "seq": 907853030,
+    "ack": 2875984638,
+    "data_offset": 8,
+    "flags": [
+      "PSH",
+      "ACK"
+    ],
+    "window": 542,
+    "payload_len": 239,
+    "payload_b64": "SFRUUC8xLjEgMjAwIE9LDQpTZXJ2ZXI6IG5naW54DQpEYXRlOiBTdW4sIDI3IFNlcCAyMDI2IDEyOjQ0OjI1IEdNVA0KQ29udGVudC1UeXBlOiB0ZXh0L2h0bWwNCkNvbnRlbnQtTGVuZ3RoOiAxMQ0KTGFzdC1Nb2RpZmllZDogU3VuLCAyNyBTZXAgMjAyNiAwNzowNjo0MCBHTVQNCkNvbm5lY3Rpb246IGtlZXAtYWxpdmUNCkVUYWc6ICI2YWI4YzA4MC1iIg0KQWNjZXB0LVJhbmdlczogYnl0ZXMNCg0KdmljdGltIGxhYgo="
+  },
+  "udp": null,
+  "app": {
+    "kind": "response",
+    "method": null,
+    "uri": null,
+    "version": "HTTP/1.1",
+    "status_code": 200,
+    "reason": "OK",
+    "headers": [
+      [
+        "Server",
+        "nginx"
+      ],
+      [
+        "Date",
+        "Sun, 27 Sep 2026 12:44:25 GMT"
+      ],
+      [
+        "Content-Type",
+        "text/html"
+      ],
+      [
+        "Content-Length",
+        "11"
+      ],
+      [
+        "Last-Modified",
+        "Sun, 27 Sep 2026 07:06:40 GMT"
+      ],
+      [
+        "Connection",
+        "keep-alive"
+      ],
+      [
+        "ETag",
+        "\"6ab8c080-b\""
+      ],
+      [
+        "Accept-Ranges",
+        "bytes"
+      ]
+    ],
+    "body_len": 11,
+    "body_b64": "dmljdGltIGxhYgo=",
+    "incomplete": false
+  }
+}
+-- dòng 7/10 -----------------------------------------------------------------
+{
+  "schema_version": 1,
+  "packet_id": 7,
+  "timestamp": "2026-09-27T12:44:25.018861Z",
+  "source": "pcap",
+  "cap_len": 66,
+  "wire_len": 66,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "IPv4",
+  "src_ip": "10.10.0.10",
+  "dst_ip": "10.20.0.10",
+  "transport_proto": "TCP",
+  "src_port": 57410,
+  "dst_port": 80,
+  "app_proto": null,
+  "detect_method": null,
+  "status": "ok",
+  "errors": [],
+  "ethernet": {
+    "src_mac": "b2:51:94:ed:66:2b",
+    "dst_mac": "0a:11:b1:e1:cf:2a",
+    "ethertype": 2048
+  },
+  "ipv4": {
+    "version": 4,
+    "ihl": 5,
+    "total_length": 52,
+    "identification": 31070,
+    "df": true,
+    "mf": false,
+    "fragment_offset": 0,
+    "ttl": 64,
+    "protocol": 6,
+    "is_fragment": false
+  },
+  "tcp": {
+    "src_port": 57410,
+    "dst_port": 80,
+    "seq": 2875984638,
+    "ack": 907853269,
+    "data_offset": 8,
+    "flags": [
+      "ACK"
+    ],
+    "window": 501,
+    "payload_len": 0,
+    "payload_b64": ""
+  },
+  "udp": null,
+  "app": null
+}
+-- dòng 8/10 -----------------------------------------------------------------
+{
+  "schema_version": 1,
+  "packet_id": 8,
+  "timestamp": "2026-09-27T12:44:25.018938Z",
+  "source": "pcap",
+  "cap_len": 66,
+  "wire_len": 66,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "IPv4",
+  "src_ip": "10.10.0.10",
+  "dst_ip": "10.20.0.10",
+  "transport_proto": "TCP",
+  "src_port": 57410,
+  "dst_port": 80,
+  "app_proto": null,
+  "detect_method": null,
+  "status": "ok",
+  "errors": [],
+  "ethernet": {
+    "src_mac": "b2:51:94:ed:66:2b",
+    "dst_mac": "0a:11:b1:e1:cf:2a",
+    "ethertype": 2048
+  },
+  "ipv4": {
+    "version": 4,
+    "ihl": 5,
+    "total_length": 52,
+    "identification": 31071,
+    "df": true,
+    "mf": false,
+    "fragment_offset": 0,
+    "ttl": 64,
+    "protocol": 6,
+    "is_fragment": false
+  },
+  "tcp": {
+    "src_port": 57410,
+    "dst_port": 80,
+    "seq": 2875984638,
+    "ack": 907853269,
+    "data_offset": 8,
+    "flags": [
+      "FIN",
+      "ACK"
+    ],
+    "window": 501,
+    "payload_len": 0,
+    "payload_b64": ""
+  },
+  "udp": null,
+  "app": null
+}
+-- dòng 9/10 -----------------------------------------------------------------
+{
+  "schema_version": 1,
+  "packet_id": 9,
+  "timestamp": "2026-09-27T12:44:25.019111Z",
+  "source": "pcap",
+  "cap_len": 66,
+  "wire_len": 66,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "IPv4",
+  "src_ip": "10.20.0.10",
+  "dst_ip": "10.10.0.10",
+  "transport_proto": "TCP",
+  "src_port": 80,
+  "dst_port": 57410,
+  "app_proto": null,
+  "detect_method": null,
+  "status": "ok",
+  "errors": [],
+  "ethernet": {
+    "src_mac": "0a:11:b1:e1:cf:2a",
+    "dst_mac": "b2:51:94:ed:66:2b",
+    "ethertype": 2048
+  },
+  "ipv4": {
+    "version": 4,
+    "ihl": 5,
+    "total_length": 52,
+    "identification": 1728,
+    "df": true,
+    "mf": false,
+    "fragment_offset": 0,
+    "ttl": 63,
+    "protocol": 6,
+    "is_fragment": false
+  },
+  "tcp": {
+    "src_port": 80,
+    "dst_port": 57410,
+    "seq": 907853269,
+    "ack": 2875984639,
+    "data_offset": 8,
+    "flags": [
+      "FIN",
+      "ACK"
+    ],
+    "window": 542,
+    "payload_len": 0,
+    "payload_b64": ""
+  },
+  "udp": null,
+  "app": null
+}
+-- dòng 10/10 ----------------------------------------------------------------
+{
+  "schema_version": 1,
+  "packet_id": 10,
+  "timestamp": "2026-09-27T12:44:25.019121Z",
+  "source": "pcap",
+  "cap_len": 66,
+  "wire_len": 66,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "IPv4",
+  "src_ip": "10.10.0.10",
+  "dst_ip": "10.20.0.10",
+  "transport_proto": "TCP",
+  "src_port": 57410,
+  "dst_port": 80,
+  "app_proto": null,
+  "detect_method": null,
+  "status": "ok",
+  "errors": [],
+  "ethernet": {
+    "src_mac": "b2:51:94:ed:66:2b",
+    "dst_mac": "0a:11:b1:e1:cf:2a",
+    "ethertype": 2048
+  },
+  "ipv4": {
+    "version": 4,
+    "ihl": 5,
+    "total_length": 52,
+    "identification": 31072,
+    "df": true,
+    "mf": false,
+    "fragment_offset": 0,
+    "ttl": 64,
+    "protocol": 6,
+    "is_fragment": false
+  },
+  "tcp": {
+    "src_port": 57410,
+    "dst_port": 80,
+    "seq": 2875984639,
+    "ack": 907853270,
+    "data_offset": 8,
+    "flags": [
+      "ACK"
+    ],
+    "window": 501,
+    "payload_len": 0,
+    "payload_b64": ""
+  },
+  "udp": null,
+  "app": null
+}
+
+[5] GHI CHÚ
+------------------------------------------------------------------------------
+Bản gốc một-dòng-một-bản-ghi nằm trong các tệp .jsonl cùng thư mục; mục
+KẾT QUẢ ở trên là chính các tệp đó in nhiều dòng, không sửa giá trị nào.
+Kịch bản, yêu cầu được kiểm chứng và điều kiện dừng: README.md cùng thư mục.
+Test case nhiều ca thì mục LỆNH CHẠY LẠI xếp theo tên tệp; thứ tự của lần chạy
+gốc đọc trong run.log.
+Tệp này do script ghép lại từ các tệp đã commit, nên sinh lại luôn ra kết quả
+giống từng byte:
+    python3 tests/tools/make_evidence.py TEST/Bai-tap-01/TC-02_tcp-data
+    python3 tests/tools/make_evidence.py --check TEST/Bai-tap-01/TC-02_tcp-data

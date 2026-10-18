@@ -1,0 +1,290 @@
+==============================================================================
+TEST CASE : TC-07_dns-query
+BÀI TẬP   : Bai-tap-01
+THƯ MỤC   : TEST/Bai-tap-01/TC-07_dns-query
+==============================================================================
+
+[1] LỆNH CHẠY LẠI
+------------------------------------------------------------------------------
+export HOST_UID=$(id -u) HOST_GID=$(id -g)
+TC=TEST/Bai-tap-01/TC-07_dns-query
+docker compose run --rm idps-offline python main.py \
+    --pcap $TC/input.pcap -o $TC/output.jsonl
+
+[2] ĐẦU VÀO
+------------------------------------------------------------------------------
+input.pcap — 480 byte
+    md5    059d852fb963b6d18b9b46de32bf8ea5
+    sha256 dfdce591b6b2680460fbc6f36ab7e5fe9efb1b8b052d28f23435b5e3d60ddeb9
+
+[3] CHƯƠNG TRÌNH IN RA (run.log, nguyên văn)
+------------------------------------------------------------------------------
+processed=4 unknown=0 malformed=0
+
+[4] KẾT QUẢ — output.jsonl
+------------------------------------------------------------------------------
+output.jsonl — 4 dòng, mỗi dòng một event  (md5 adccd54b31a525f0cf8db27b22c80a43)
+
+-- dòng 1/4 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "packet_id": 1,
+  "timestamp": "2026-09-27T13:04:25.808926Z",
+  "source": "pcap",
+  "cap_len": 93,
+  "wire_len": 93,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "IPv4",
+  "src_ip": "10.10.0.10",
+  "dst_ip": "10.20.0.10",
+  "transport_proto": "UDP",
+  "src_port": 45270,
+  "dst_port": 53,
+  "app_proto": "DNS",
+  "detect_method": "port+payload",
+  "status": "ok",
+  "errors": [],
+  "ethernet": {
+    "src_mac": "b2:51:94:ed:66:2b",
+    "dst_mac": "0a:11:b1:e1:cf:2a",
+    "ethertype": 2048
+  },
+  "ipv4": {
+    "version": 4,
+    "ihl": 5,
+    "total_length": 79,
+    "identification": 20715,
+    "df": false,
+    "mf": false,
+    "fragment_offset": 0,
+    "ttl": 64,
+    "protocol": 17,
+    "is_fragment": false
+  },
+  "tcp": null,
+  "udp": {
+    "src_port": 45270,
+    "dst_port": 53,
+    "length": 59,
+    "payload_len": 51,
+    "payload_b64": "31oBIAABAAAAAAABBnZpY3RpbQNsYWIAAAEAAQAAKQTQAAAAAAAMAAoACIB4VBrDl9N1"
+  },
+  "app": {
+    "id": 57178,
+    "qr": "query",
+    "opcode": "QUERY",
+    "rcode": "NOERROR",
+    "qdcount": 1,
+    "ancount": 0,
+    "questions": [
+      {
+        "name": "victim.lab",
+        "type": "A"
+      }
+    ],
+    "answers": []
+  }
+}
+-- dòng 2/4 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "packet_id": 2,
+  "timestamp": "2026-09-27T13:04:25.809351Z",
+  "source": "pcap",
+  "cap_len": 97,
+  "wire_len": 97,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "IPv4",
+  "src_ip": "10.20.0.10",
+  "dst_ip": "10.10.0.10",
+  "transport_proto": "UDP",
+  "src_port": 53,
+  "dst_port": 45270,
+  "app_proto": "DNS",
+  "detect_method": "port+payload",
+  "status": "ok",
+  "errors": [],
+  "ethernet": {
+    "src_mac": "0a:11:b1:e1:cf:2a",
+    "dst_mac": "b2:51:94:ed:66:2b",
+    "ethertype": 2048
+  },
+  "ipv4": {
+    "version": 4,
+    "ihl": 5,
+    "total_length": 83,
+    "identification": 51881,
+    "df": true,
+    "mf": false,
+    "fragment_offset": 0,
+    "ttl": 63,
+    "protocol": 17,
+    "is_fragment": false
+  },
+  "tcp": null,
+  "udp": {
+    "src_port": 53,
+    "dst_port": 45270,
+    "length": 63,
+    "payload_len": 55,
+    "payload_b64": "31qFgAABAAEAAAABBnZpY3RpbQNsYWIAAAEAAcAMAAEAAQAAASwABAoUAAoAACkE0AAAAAAAAA=="
+  },
+  "app": {
+    "id": 57178,
+    "qr": "response",
+    "opcode": "QUERY",
+    "rcode": "NOERROR",
+    "qdcount": 1,
+    "ancount": 1,
+    "questions": [
+      {
+        "name": "victim.lab",
+        "type": "A"
+      }
+    ],
+    "answers": [
+      {
+        "name": "victim.lab",
+        "type": "A",
+        "ttl": 300,
+        "data": "10.20.0.10"
+      }
+    ]
+  }
+}
+-- dòng 3/4 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "packet_id": 3,
+  "timestamp": "2026-09-27T13:04:27.303722Z",
+  "source": "pcap",
+  "cap_len": 104,
+  "wire_len": 104,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "IPv4",
+  "src_ip": "10.10.0.10",
+  "dst_ip": "10.20.0.10",
+  "transport_proto": "UDP",
+  "src_port": 49194,
+  "dst_port": 53,
+  "app_proto": "DNS",
+  "detect_method": "port+payload",
+  "status": "ok",
+  "errors": [],
+  "ethernet": {
+    "src_mac": "b2:51:94:ed:66:2b",
+    "dst_mac": "0a:11:b1:e1:cf:2a",
+    "ethertype": 2048
+  },
+  "ipv4": {
+    "version": 4,
+    "ihl": 5,
+    "total_length": 90,
+    "identification": 23838,
+    "df": false,
+    "mf": false,
+    "fragment_offset": 0,
+    "ttl": 64,
+    "protocol": 17,
+    "is_fragment": false
+  },
+  "tcp": null,
+  "udp": {
+    "src_port": 49194,
+    "dst_port": 53,
+    "length": 70,
+    "payload_len": 62,
+    "payload_b64": "nLsBIAABAAAAAAABDWtob25nLXRvbi10YWkHZXhhbXBsZQAAAQABAAApBNAAAAAAAAwACgAIq8YGoPDZh0M="
+  },
+  "app": {
+    "id": 40123,
+    "qr": "query",
+    "opcode": "QUERY",
+    "rcode": "NOERROR",
+    "qdcount": 1,
+    "ancount": 0,
+    "questions": [
+      {
+        "name": "khong-ton-tai.example",
+        "type": "A"
+      }
+    ],
+    "answers": []
+  }
+}
+-- dòng 4/4 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "packet_id": 4,
+  "timestamp": "2026-09-27T13:04:27.303974Z",
+  "source": "pcap",
+  "cap_len": 98,
+  "wire_len": 98,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "IPv4",
+  "src_ip": "10.20.0.10",
+  "dst_ip": "10.10.0.10",
+  "transport_proto": "UDP",
+  "src_port": 53,
+  "dst_port": 49194,
+  "app_proto": "DNS",
+  "detect_method": "port+payload",
+  "status": "ok",
+  "errors": [],
+  "ethernet": {
+    "src_mac": "0a:11:b1:e1:cf:2a",
+    "dst_mac": "b2:51:94:ed:66:2b",
+    "ethertype": 2048
+  },
+  "ipv4": {
+    "version": 4,
+    "ihl": 5,
+    "total_length": 84,
+    "identification": 52037,
+    "df": true,
+    "mf": false,
+    "fragment_offset": 0,
+    "ttl": 63,
+    "protocol": 17,
+    "is_fragment": false
+  },
+  "tcp": null,
+  "udp": {
+    "src_port": 53,
+    "dst_port": 49194,
+    "length": 64,
+    "payload_len": 56,
+    "payload_b64": "nLuBhQABAAAAAAABDWtob25nLXRvbi10YWkHZXhhbXBsZQAAAQABAAApBNAAAAAAAAYADwACAA4="
+  },
+  "app": {
+    "id": 40123,
+    "qr": "response",
+    "opcode": "QUERY",
+    "rcode": "REFUSED",
+    "qdcount": 1,
+    "ancount": 0,
+    "questions": [
+      {
+        "name": "khong-ton-tai.example",
+        "type": "A"
+      }
+    ],
+    "answers": []
+  }
+}
+
+[5] GHI CHÚ
+------------------------------------------------------------------------------
+Bản gốc một-dòng-một-bản-ghi nằm trong các tệp .jsonl cùng thư mục; mục
+KẾT QUẢ ở trên là chính các tệp đó in nhiều dòng, không sửa giá trị nào.
+Kịch bản, yêu cầu được kiểm chứng và điều kiện dừng: README.md cùng thư mục.
+Test case nhiều ca thì mục LỆNH CHẠY LẠI xếp theo tên tệp; thứ tự của lần chạy
+gốc đọc trong run.log.
+Tệp này do script ghép lại từ các tệp đã commit, nên sinh lại luôn ra kết quả
+giống từng byte:
+    python3 tests/tools/make_evidence.py TEST/Bai-tap-01/TC-07_dns-query
+    python3 tests/tools/make_evidence.py --check TEST/Bai-tap-01/TC-07_dns-query

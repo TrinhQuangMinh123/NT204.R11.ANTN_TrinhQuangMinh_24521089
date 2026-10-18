@@ -1,0 +1,328 @@
+==============================================================================
+TEST CASE : T10_dns-udp-flow
+BÀI TẬP   : Bai-tap-02
+THƯ MỤC   : TEST/Bai-tap-02/T10_dns-udp-flow
+==============================================================================
+
+[1] LỆNH CHẠY LẠI
+------------------------------------------------------------------------------
+export HOST_UID=$(id -u) HOST_GID=$(id -g)
+TC=TEST/Bai-tap-02/T10_dns-udp-flow
+docker compose run --rm idps-offline python main.py \
+    --pcap $TC/input.pcap -o $TC/output.jsonl --flow-output $TC/flows.jsonl
+
+[2] ĐẦU VÀO
+------------------------------------------------------------------------------
+input.pcap — 246 byte
+    md5    cd9ca5f1ebf97d2e08cf7b5825b1820b
+    sha256 d90cd389c05eaf71baa9dfbf7da12fba8de1b6dd779fe00e16b8a6c877dbddf3
+
+[3] CHƯƠNG TRÌNH IN RA (run.log, nguyên văn)
+------------------------------------------------------------------------------
+config={"max_active_flows":10000,"max_decode_bytes":65536,"max_reassembly_bytes":1048576,"max_reassembly_total_bytes":16777216,"missing_data_policy":"mark","tcp.closed":120,"tcp.established":3600,"tcp.new":60,"udp.established":300,"udp.new":30}
+processed=2 unknown=0 malformed=0
+flows_created=1 flows_closed=1 close.end_of_run=1 decode_errors=0 preprocess_errors=0 flow_errors=0
+exit=0
+
+[4] KẾT QUẢ — output.jsonl
+------------------------------------------------------------------------------
+output.jsonl — 2 dòng, mỗi dòng một event  (md5 074f04b596e366d0ae3a759880cd8398)
+
+-- dòng 1/2 ------------------------------------------------------------------
+{
+  "schema_version": 2,
+  "packet_id": 1,
+  "timestamp": "2026-10-13T01:46:29.378749Z",
+  "source": "pcap",
+  "cap_len": 93,
+  "wire_len": 93,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "IPv4",
+  "src_ip": "10.10.0.10",
+  "dst_ip": "10.20.0.10",
+  "transport_proto": "UDP",
+  "src_port": 54543,
+  "dst_port": 53,
+  "app_proto": "DNS",
+  "detect_method": "port+payload",
+  "status": "ok",
+  "errors": [],
+  "ethernet": {
+    "src_mac": "12:d8:d9:b9:57:f9",
+    "dst_mac": "52:32:79:b1:62:2e",
+    "ethertype": 2048
+  },
+  "ipv4": {
+    "version": 4,
+    "ihl": 5,
+    "total_length": 79,
+    "identification": 33467,
+    "df": false,
+    "mf": false,
+    "fragment_offset": 0,
+    "ttl": 64,
+    "protocol": 17,
+    "is_fragment": false
+  },
+  "tcp": null,
+  "udp": {
+    "src_port": 54543,
+    "dst_port": 53,
+    "length": 59,
+    "payload_len": 51,
+    "payload_b64": "ENUBIAABAAAAAAABBnZpY3RpbQNsYWIAAAEAAQAAKQTQAAAAAAAMAAoACFUvdDD6A4vR"
+  },
+  "app": {
+    "id": 4309,
+    "qr": "query",
+    "opcode": "QUERY",
+    "rcode": "NOERROR",
+    "qdcount": 1,
+    "ancount": 0,
+    "questions": [
+      {
+        "name": "victim.lab",
+        "type": "A"
+      }
+    ],
+    "answers": []
+  },
+  "decode": {
+    "status": "not_applicable",
+    "reasons": [],
+    "uri": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "query": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_form": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_text": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "mime": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    }
+  },
+  "preprocess": {
+    "status": "valid",
+    "action": "forwarded",
+    "reasons": [],
+    "transport_proto": "UDP",
+    "app_proto": "DNS",
+    "src_ip": "10.10.0.10",
+    "dst_ip": "10.20.0.10",
+    "dns_names": [
+      "victim.lab"
+    ],
+    "http_host": null,
+    "http_header_names": [],
+    "path": null,
+    "query_string": null,
+    "ts_usec": 1791855989378749
+  },
+  "flow": {
+    "flow_id": 1,
+    "direction": "forward",
+    "state": "ACTIVE",
+    "reasons": []
+  }
+}
+-- dòng 2/2 ------------------------------------------------------------------
+{
+  "schema_version": 2,
+  "packet_id": 2,
+  "timestamp": "2026-10-13T01:46:29.379004Z",
+  "source": "pcap",
+  "cap_len": 97,
+  "wire_len": 97,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "IPv4",
+  "src_ip": "10.20.0.10",
+  "dst_ip": "10.10.0.10",
+  "transport_proto": "UDP",
+  "src_port": 53,
+  "dst_port": 54543,
+  "app_proto": "DNS",
+  "detect_method": "port+payload",
+  "status": "ok",
+  "errors": [],
+  "ethernet": {
+    "src_mac": "52:32:79:b1:62:2e",
+    "dst_mac": "12:d8:d9:b9:57:f9",
+    "ethertype": 2048
+  },
+  "ipv4": {
+    "version": 4,
+    "ihl": 5,
+    "total_length": 83,
+    "identification": 13358,
+    "df": true,
+    "mf": false,
+    "fragment_offset": 0,
+    "ttl": 63,
+    "protocol": 17,
+    "is_fragment": false
+  },
+  "tcp": null,
+  "udp": {
+    "src_port": 53,
+    "dst_port": 54543,
+    "length": 63,
+    "payload_len": 55,
+    "payload_b64": "ENWFgAABAAEAAAABBnZpY3RpbQNsYWIAAAEAAcAMAAEAAQAAASwABAoUAAoAACkE0AAAAAAAAA=="
+  },
+  "app": {
+    "id": 4309,
+    "qr": "response",
+    "opcode": "QUERY",
+    "rcode": "NOERROR",
+    "qdcount": 1,
+    "ancount": 1,
+    "questions": [
+      {
+        "name": "victim.lab",
+        "type": "A"
+      }
+    ],
+    "answers": [
+      {
+        "name": "victim.lab",
+        "type": "A",
+        "ttl": 300,
+        "data": "10.20.0.10"
+      }
+    ]
+  },
+  "decode": {
+    "status": "not_applicable",
+    "reasons": [],
+    "uri": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "query": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_form": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_text": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "mime": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    }
+  },
+  "preprocess": {
+    "status": "valid",
+    "action": "forwarded",
+    "reasons": [],
+    "transport_proto": "UDP",
+    "app_proto": "DNS",
+    "src_ip": "10.20.0.10",
+    "dst_ip": "10.10.0.10",
+    "dns_names": [
+      "victim.lab",
+      "victim.lab"
+    ],
+    "http_host": null,
+    "http_header_names": [],
+    "path": null,
+    "query_string": null,
+    "ts_usec": 1791855989379004
+  },
+  "flow": {
+    "flow_id": 1,
+    "direction": "backward",
+    "state": "ACTIVE",
+    "reasons": []
+  }
+}
+
+[5] KẾT QUẢ — flows.jsonl
+------------------------------------------------------------------------------
+flows.jsonl — 1 dòng, mỗi dòng một flow record  (md5 7f17af102e9c75491212478a19f62827)
+
+-- dòng 1/1 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "flow_id": 1,
+  "protocol": "UDP",
+  "application_protocol": "DNS",
+  "endpoint_a": {
+    "ip": "10.10.0.10",
+    "port": 54543
+  },
+  "endpoint_b": {
+    "ip": "10.20.0.10",
+    "port": 53
+  },
+  "start_time": "2026-10-13T01:46:29.378749Z",
+  "last_seen": "2026-10-13T01:46:29.379004Z",
+  "close_time": "2026-10-13T01:46:29.379004Z",
+  "start_time_usec": 1791855989378749,
+  "last_seen_usec": 1791855989379004,
+  "duration_usec": 255,
+  "packet_count": 2,
+  "byte_count": 190,
+  "forward_packet_count": 1,
+  "forward_byte_count": 93,
+  "backward_packet_count": 1,
+  "backward_byte_count": 97,
+  "payload_byte_count": 106,
+  "syn_count": 0,
+  "ack_count": 0,
+  "fin_count": 0,
+  "rst_count": 0,
+  "state": "ACTIVE",
+  "midstream": null,
+  "close_reason": "end_of_run",
+  "mails": [],
+  "reasons": []
+}
+
+[6] GHI CHÚ
+------------------------------------------------------------------------------
+Bản gốc một-dòng-một-bản-ghi nằm trong các tệp .jsonl cùng thư mục; mục
+KẾT QUẢ ở trên là chính các tệp đó in nhiều dòng, không sửa giá trị nào.
+Kịch bản, yêu cầu được kiểm chứng và điều kiện dừng: README.md cùng thư mục.
+Test case nhiều ca thì mục LỆNH CHẠY LẠI xếp theo tên tệp; thứ tự của lần chạy
+gốc đọc trong run.log.
+Tệp này do script ghép lại từ các tệp đã commit, nên sinh lại luôn ra kết quả
+giống từng byte:
+    python3 tests/tools/make_evidence.py TEST/Bai-tap-02/T10_dns-udp-flow
+    python3 tests/tools/make_evidence.py --check TEST/Bai-tap-02/T10_dns-udp-flow

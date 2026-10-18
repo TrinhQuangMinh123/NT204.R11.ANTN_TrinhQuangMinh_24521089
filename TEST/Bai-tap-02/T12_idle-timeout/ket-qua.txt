@@ -1,0 +1,337 @@
+==============================================================================
+TEST CASE : T12_idle-timeout
+BÀI TẬP   : Bai-tap-02
+THƯ MỤC   : TEST/Bai-tap-02/T12_idle-timeout
+==============================================================================
+
+[1] LỆNH CHẠY LẠI
+------------------------------------------------------------------------------
+export HOST_UID=$(id -u) HOST_GID=$(id -g)
+TC=TEST/Bai-tap-02/T12_idle-timeout
+docker compose run --rm idps-offline python main.py \
+    --pcap $TC/input.pcap -o $TC/output.jsonl --flow-output $TC/flows.jsonl --set tcp.new=1
+
+[2] ĐẦU VÀO
+------------------------------------------------------------------------------
+input.pcap — 164 byte
+    md5    cf23235a67009ec42f7aea827ef38b5b
+    sha256 0122cb1c0116703b5ef81b890cf7403aa89fc6d165e3b654a97bec846b45a14d
+
+[3] CHƯƠNG TRÌNH IN RA (run.log, nguyên văn)
+------------------------------------------------------------------------------
+config={"max_active_flows":10000,"max_decode_bytes":65536,"max_reassembly_bytes":1048576,"max_reassembly_total_bytes":16777216,"missing_data_policy":"mark","tcp.closed":120,"tcp.established":3600,"tcp.new":1,"udp.established":300,"udp.new":30}
+processed=2 unknown=0 malformed=0
+flows_created=2 flows_closed=2 close.idle_new=1 close.end_of_run=1 decode_errors=0 preprocess_errors=0 flow_errors=0
+exit=0
+
+[4] KẾT QUẢ — output.jsonl
+------------------------------------------------------------------------------
+output.jsonl — 2 dòng, mỗi dòng một event  (md5 48e0c2bbe11e5fe1a23ed73c8005ffd7)
+
+-- dòng 1/2 ------------------------------------------------------------------
+{
+  "schema_version": 2,
+  "packet_id": 1,
+  "timestamp": "2026-09-28T00:00:00.000000Z",
+  "source": "pcap",
+  "cap_len": 54,
+  "wire_len": 54,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "IPv4",
+  "src_ip": "10.10.0.10",
+  "dst_ip": "10.20.0.10",
+  "transport_proto": "TCP",
+  "src_port": 43210,
+  "dst_port": 80,
+  "app_proto": null,
+  "detect_method": null,
+  "status": "ok",
+  "errors": [],
+  "ethernet": {
+    "src_mac": "02:42:0a:0a:00:0a",
+    "dst_mac": "02:42:0a:0a:00:fe",
+    "ethertype": 2048
+  },
+  "ipv4": {
+    "version": 4,
+    "ihl": 5,
+    "total_length": 40,
+    "identification": 4660,
+    "df": true,
+    "mf": false,
+    "fragment_offset": 0,
+    "ttl": 64,
+    "protocol": 6,
+    "is_fragment": false
+  },
+  "tcp": {
+    "src_port": 43210,
+    "dst_port": 80,
+    "seq": 1000,
+    "ack": 0,
+    "data_offset": 5,
+    "flags": [
+      "SYN"
+    ],
+    "window": 8192,
+    "payload_len": 0,
+    "payload_b64": ""
+  },
+  "udp": null,
+  "app": null,
+  "decode": {
+    "status": "not_applicable",
+    "reasons": [],
+    "uri": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "query": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_form": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_text": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "mime": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    }
+  },
+  "preprocess": {
+    "status": "valid",
+    "action": "forwarded",
+    "reasons": [],
+    "transport_proto": "TCP",
+    "app_proto": null,
+    "src_ip": "10.10.0.10",
+    "dst_ip": "10.20.0.10",
+    "dns_names": [],
+    "http_host": null,
+    "http_header_names": [],
+    "path": null,
+    "query_string": null,
+    "ts_usec": 1790553600000000
+  },
+  "flow": {
+    "flow_id": 1,
+    "direction": "forward",
+    "state": "HANDSHAKE",
+    "reasons": []
+  }
+}
+-- dòng 2/2 ------------------------------------------------------------------
+{
+  "schema_version": 2,
+  "packet_id": 2,
+  "timestamp": "2026-09-28T00:00:03.000000Z",
+  "source": "pcap",
+  "cap_len": 54,
+  "wire_len": 54,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "IPv4",
+  "src_ip": "10.10.0.10",
+  "dst_ip": "10.20.0.10",
+  "transport_proto": "TCP",
+  "src_port": 43210,
+  "dst_port": 80,
+  "app_proto": null,
+  "detect_method": null,
+  "status": "ok",
+  "errors": [],
+  "ethernet": {
+    "src_mac": "02:42:0a:0a:00:0a",
+    "dst_mac": "02:42:0a:0a:00:fe",
+    "ethertype": 2048
+  },
+  "ipv4": {
+    "version": 4,
+    "ihl": 5,
+    "total_length": 40,
+    "identification": 4660,
+    "df": true,
+    "mf": false,
+    "fragment_offset": 0,
+    "ttl": 64,
+    "protocol": 6,
+    "is_fragment": false
+  },
+  "tcp": {
+    "src_port": 43210,
+    "dst_port": 80,
+    "seq": 5000,
+    "ack": 0,
+    "data_offset": 5,
+    "flags": [
+      "SYN"
+    ],
+    "window": 8192,
+    "payload_len": 0,
+    "payload_b64": ""
+  },
+  "udp": null,
+  "app": null,
+  "decode": {
+    "status": "not_applicable",
+    "reasons": [],
+    "uri": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "query": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_form": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_text": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "mime": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    }
+  },
+  "preprocess": {
+    "status": "valid",
+    "action": "forwarded",
+    "reasons": [],
+    "transport_proto": "TCP",
+    "app_proto": null,
+    "src_ip": "10.10.0.10",
+    "dst_ip": "10.20.0.10",
+    "dns_names": [],
+    "http_host": null,
+    "http_header_names": [],
+    "path": null,
+    "query_string": null,
+    "ts_usec": 1790553603000000
+  },
+  "flow": {
+    "flow_id": 2,
+    "direction": "forward",
+    "state": "HANDSHAKE",
+    "reasons": []
+  }
+}
+
+[5] KẾT QUẢ — flows.jsonl
+------------------------------------------------------------------------------
+flows.jsonl — 2 dòng, mỗi dòng một flow record  (md5 01a130131e202ab272b958377ec8a69d)
+
+-- dòng 1/2 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "flow_id": 1,
+  "protocol": "TCP",
+  "application_protocol": null,
+  "endpoint_a": {
+    "ip": "10.10.0.10",
+    "port": 43210
+  },
+  "endpoint_b": {
+    "ip": "10.20.0.10",
+    "port": 80
+  },
+  "start_time": "2026-09-28T00:00:00.000000Z",
+  "last_seen": "2026-09-28T00:00:00.000000Z",
+  "close_time": "2026-09-28T00:00:03.000000Z",
+  "start_time_usec": 1790553600000000,
+  "last_seen_usec": 1790553600000000,
+  "duration_usec": 0,
+  "packet_count": 1,
+  "byte_count": 54,
+  "forward_packet_count": 1,
+  "forward_byte_count": 54,
+  "backward_packet_count": 0,
+  "backward_byte_count": 0,
+  "payload_byte_count": 0,
+  "syn_count": 1,
+  "ack_count": 0,
+  "fin_count": 0,
+  "rst_count": 0,
+  "state": "HANDSHAKE",
+  "midstream": false,
+  "close_reason": "idle_new",
+  "mails": [],
+  "reasons": []
+}
+-- dòng 2/2 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "flow_id": 2,
+  "protocol": "TCP",
+  "application_protocol": null,
+  "endpoint_a": {
+    "ip": "10.10.0.10",
+    "port": 43210
+  },
+  "endpoint_b": {
+    "ip": "10.20.0.10",
+    "port": 80
+  },
+  "start_time": "2026-09-28T00:00:03.000000Z",
+  "last_seen": "2026-09-28T00:00:03.000000Z",
+  "close_time": "2026-09-28T00:00:03.000000Z",
+  "start_time_usec": 1790553603000000,
+  "last_seen_usec": 1790553603000000,
+  "duration_usec": 0,
+  "packet_count": 1,
+  "byte_count": 54,
+  "forward_packet_count": 1,
+  "forward_byte_count": 54,
+  "backward_packet_count": 0,
+  "backward_byte_count": 0,
+  "payload_byte_count": 0,
+  "syn_count": 1,
+  "ack_count": 0,
+  "fin_count": 0,
+  "rst_count": 0,
+  "state": "HANDSHAKE",
+  "midstream": false,
+  "close_reason": "end_of_run",
+  "mails": [],
+  "reasons": []
+}
+
+[6] GHI CHÚ
+------------------------------------------------------------------------------
+Bản gốc một-dòng-một-bản-ghi nằm trong các tệp .jsonl cùng thư mục; mục
+KẾT QUẢ ở trên là chính các tệp đó in nhiều dòng, không sửa giá trị nào.
+Kịch bản, yêu cầu được kiểm chứng và điều kiện dừng: README.md cùng thư mục.
+Test case nhiều ca thì mục LỆNH CHẠY LẠI xếp theo tên tệp; thứ tự của lần chạy
+gốc đọc trong run.log.
+Tệp này do script ghép lại từ các tệp đã commit, nên sinh lại luôn ra kết quả
+giống từng byte:
+    python3 tests/tools/make_evidence.py TEST/Bai-tap-02/T12_idle-timeout
+    python3 tests/tools/make_evidence.py --check TEST/Bai-tap-02/T12_idle-timeout

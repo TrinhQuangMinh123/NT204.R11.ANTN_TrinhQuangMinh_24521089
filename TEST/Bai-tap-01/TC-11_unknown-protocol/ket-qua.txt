@@ -1,0 +1,274 @@
+==============================================================================
+TEST CASE : TC-11_unknown-protocol
+BÀI TẬP   : Bai-tap-01
+THƯ MỤC   : TEST/Bai-tap-01/TC-11_unknown-protocol
+==============================================================================
+
+[1] LỆNH CHẠY LẠI
+------------------------------------------------------------------------------
+export HOST_UID=$(id -u) HOST_GID=$(id -g)
+TC=TEST/Bai-tap-01/TC-11_unknown-protocol
+docker compose run --rm idps-offline python main.py \
+    --pcap $TC/input-linktype.pcap -o $TC/output-linktype.jsonl
+docker compose run --rm idps-offline python main.py \
+    --pcap $TC/input.pcap -o $TC/output.jsonl
+
+[2] ĐẦU VÀO
+------------------------------------------------------------------------------
+input-linktype.pcap — 114 byte
+    md5    b4f49bf4d478105bf6be7d599b9cb91d
+    sha256 09e299025479f1c60fefe6223f0bb0b818e2fe34a8e934813b6d7f8dd807062d
+input.pcap — 390 byte
+    md5    74c66155f2132d061ea73b7a4eee19a0
+    sha256 f03534358a7cb8745f34c569deafa41380ce456fb03e86d1757a15ce7cad8bf2
+
+[3] CHƯƠNG TRÌNH IN RA (run.log, nguyên văn)
+------------------------------------------------------------------------------
+processed=5 unknown=4 malformed=0
+exit=0
+processed=1 unknown=1 malformed=0
+exit=0
+
+[4] KẾT QUẢ — output-linktype.jsonl
+------------------------------------------------------------------------------
+output-linktype.jsonl — 1 dòng, mỗi dòng một event  (md5 173c6bc1698562f2f2f18e79e5503871)
+
+-- dòng 1/1 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "packet_id": 1,
+  "timestamp": "2026-09-28T00:00:00.000000Z",
+  "source": "pcap",
+  "cap_len": 74,
+  "wire_len": 74,
+  "linktype": 113,
+  "link_proto": "UNKNOWN",
+  "network_proto": null,
+  "src_ip": null,
+  "dst_ip": null,
+  "transport_proto": null,
+  "src_port": null,
+  "dst_port": null,
+  "app_proto": null,
+  "detect_method": null,
+  "status": "unknown",
+  "errors": [],
+  "ethernet": null,
+  "ipv4": null,
+  "tcp": null,
+  "udp": null,
+  "app": null
+}
+
+[5] KẾT QUẢ — output.jsonl
+------------------------------------------------------------------------------
+output.jsonl — 5 dòng, mỗi dòng một event  (md5 e20bf235bc04defcd2183c4453eb9515)
+
+-- dòng 1/5 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "packet_id": 1,
+  "timestamp": "2026-09-28T00:00:00.000000Z",
+  "source": "pcap",
+  "cap_len": 42,
+  "wire_len": 42,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "UNKNOWN",
+  "src_ip": null,
+  "dst_ip": null,
+  "transport_proto": null,
+  "src_port": null,
+  "dst_port": null,
+  "app_proto": null,
+  "detect_method": null,
+  "status": "unknown",
+  "errors": [],
+  "ethernet": {
+    "src_mac": "02:42:0a:0a:00:0a",
+    "dst_mac": "02:42:0a:0a:00:fe",
+    "ethertype": 2054
+  },
+  "ipv4": null,
+  "tcp": null,
+  "udp": null,
+  "app": null
+}
+-- dòng 2/5 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "packet_id": 2,
+  "timestamp": "2026-09-28T00:00:00.001000Z",
+  "source": "pcap",
+  "cap_len": 62,
+  "wire_len": 62,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "UNKNOWN",
+  "src_ip": null,
+  "dst_ip": null,
+  "transport_proto": null,
+  "src_port": null,
+  "dst_port": null,
+  "app_proto": null,
+  "detect_method": null,
+  "status": "unknown",
+  "errors": [],
+  "ethernet": {
+    "src_mac": "02:42:0a:0a:00:0a",
+    "dst_mac": "02:42:0a:0a:00:fe",
+    "ethertype": 34525
+  },
+  "ipv4": null,
+  "tcp": null,
+  "udp": null,
+  "app": null
+}
+-- dòng 3/5 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "packet_id": 3,
+  "timestamp": "2026-09-28T00:00:00.002000Z",
+  "source": "pcap",
+  "cap_len": 50,
+  "wire_len": 50,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "IPv4",
+  "src_ip": "10.10.0.10",
+  "dst_ip": "10.20.0.10",
+  "transport_proto": "UNKNOWN",
+  "src_port": null,
+  "dst_port": null,
+  "app_proto": null,
+  "detect_method": null,
+  "status": "unknown",
+  "errors": [],
+  "ethernet": {
+    "src_mac": "02:42:0a:0a:00:0a",
+    "dst_mac": "02:42:0a:0a:00:fe",
+    "ethertype": 2048
+  },
+  "ipv4": {
+    "version": 4,
+    "ihl": 5,
+    "total_length": 36,
+    "identification": 4660,
+    "df": true,
+    "mf": false,
+    "fragment_offset": 0,
+    "ttl": 64,
+    "protocol": 1,
+    "is_fragment": false
+  },
+  "tcp": null,
+  "udp": null,
+  "app": null
+}
+-- dòng 4/5 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "packet_id": 4,
+  "timestamp": "2026-09-28T00:00:00.003000Z",
+  "source": "pcap",
+  "cap_len": 46,
+  "wire_len": 46,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "IPv4",
+  "src_ip": "10.10.0.10",
+  "dst_ip": "10.20.0.10",
+  "transport_proto": "UNKNOWN",
+  "src_port": null,
+  "dst_port": null,
+  "app_proto": null,
+  "detect_method": null,
+  "status": "unknown",
+  "errors": [],
+  "ethernet": {
+    "src_mac": "02:42:0a:0a:00:0a",
+    "dst_mac": "02:42:0a:0a:00:fe",
+    "ethertype": 2048
+  },
+  "ipv4": {
+    "version": 4,
+    "ihl": 5,
+    "total_length": 32,
+    "identification": 4660,
+    "df": true,
+    "mf": false,
+    "fragment_offset": 0,
+    "ttl": 64,
+    "protocol": 47,
+    "is_fragment": false
+  },
+  "tcp": null,
+  "udp": null,
+  "app": null
+}
+-- dòng 5/5 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "packet_id": 5,
+  "timestamp": "2026-09-28T00:00:00.004000Z",
+  "source": "pcap",
+  "cap_len": 86,
+  "wire_len": 86,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "IPv4",
+  "src_ip": "10.10.0.10",
+  "dst_ip": "10.20.0.10",
+  "transport_proto": "TCP",
+  "src_port": 40470,
+  "dst_port": 22,
+  "app_proto": "UNKNOWN",
+  "detect_method": null,
+  "status": "ok",
+  "errors": [],
+  "ethernet": {
+    "src_mac": "02:42:0a:0a:00:0a",
+    "dst_mac": "02:42:0a:0a:00:fe",
+    "ethertype": 2048
+  },
+  "ipv4": {
+    "version": 4,
+    "ihl": 5,
+    "total_length": 72,
+    "identification": 4660,
+    "df": true,
+    "mf": false,
+    "fragment_offset": 0,
+    "ttl": 64,
+    "protocol": 6,
+    "is_fragment": false
+  },
+  "tcp": {
+    "src_port": 40470,
+    "dst_port": 22,
+    "seq": 1000,
+    "ack": 2000,
+    "data_offset": 5,
+    "flags": [
+      "PSH",
+      "ACK"
+    ],
+    "window": 8192,
+    "payload_len": 32,
+    "payload_b64": "U1NILTIuMC1PcGVuU1NIXzkuNnAxIERlYmlhbi00DQo="
+  },
+  "udp": null,
+  "app": null
+}
+
+[6] GHI CHÚ
+------------------------------------------------------------------------------
+Bản gốc một-dòng-một-bản-ghi nằm trong các tệp .jsonl cùng thư mục; mục
+KẾT QUẢ ở trên là chính các tệp đó in nhiều dòng, không sửa giá trị nào.
+Kịch bản, yêu cầu được kiểm chứng và điều kiện dừng: README.md cùng thư mục.
+Test case nhiều ca thì mục LỆNH CHẠY LẠI xếp theo tên tệp; thứ tự của lần chạy
+gốc đọc trong run.log.
+Tệp này do script ghép lại từ các tệp đã commit, nên sinh lại luôn ra kết quả
+giống từng byte:
+    python3 tests/tools/make_evidence.py TEST/Bai-tap-01/TC-11_unknown-protocol
+    python3 tests/tools/make_evidence.py --check TEST/Bai-tap-01/TC-11_unknown-protocol
