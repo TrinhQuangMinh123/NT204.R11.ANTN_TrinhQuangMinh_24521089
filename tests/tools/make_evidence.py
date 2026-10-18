@@ -28,6 +28,7 @@ trong tệp để đối chiếu.
 
 Chạy:  python3 tests/tools/make_evidence.py                     # ghi lại cả 28 test case
        python3 tests/tools/make_evidence.py --check             # so, không ghi; lệch -> exit 1
+       python3 tests/tools/make_evidence.py --check TEST/Bai-tap-02       # một bài tập
        python3 tests/tools/make_evidence.py TEST/Bai-tap-02/T07_tcp-handshake
 """
 import argparse
@@ -174,25 +175,39 @@ def render(case_dir: Path) -> str:
 
 
 def case_dirs(targets) -> list:
-    if targets:
-        return [Path(t) for t in targets]
-    return sorted(p for p in Path("TEST").glob("Bai-tap-*/*") if p.is_dir())
+    """Mọi thư mục test case nằm trong các đường dẫn đã cho.
+
+    Dấu hiệu của một test case là có `input*.pcap` — không phải tên thư mục, không
+    phải độ sâu. Nhờ vậy cùng một lệnh nhận cả `TEST`, cả `TEST/Bai-tap-02`, cả
+    một test case cụ thể, và thêm một bài tập nữa thì không phải sửa script.
+    """
+    found = []
+    for target in targets or ["TEST"]:
+        path = Path(target)
+        if any(path.glob("input*.pcap")):
+            found.append(path)
+            continue
+        found += sorted(child for child in path.rglob("*")
+                        if child.is_dir() and any(child.glob("input*.pcap")))
+    return found
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("cases", nargs="*", metavar="DIR",
-                        help="thư mục test case (mặc định: mọi thư mục trong TEST/Bai-tap-*)")
+                        help="thư mục test case hoặc thư mục chứa chúng (mặc định: TEST)")
     parser.add_argument("--check", action="store_true",
                         help=f"so với {EVIDENCE_NAME} đang có, không ghi; lệch -> exit 1")
     args = parser.parse_args()
 
+    cases = case_dirs(args.cases)
+    if not cases:
+        print("không có thư mục test case nào (thư mục test case là thư mục có input*.pcap)",
+              file=sys.stderr)
+        return 1
+
     stale = 0
-    for case_dir in case_dirs(args.cases):
-        if not case_dir.is_dir():
-            print(f"bỏ qua (không phải thư mục): {case_dir}", file=sys.stderr)
-            stale += 1
-            continue
+    for case_dir in cases:
         path = case_dir / EVIDENCE_NAME
         text = render(case_dir)
         if args.check:
