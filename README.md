@@ -32,7 +32,7 @@ Toàn bộ hệ thống chạy bằng **Docker Compose**: bốn service trên ha
                                           ▼
                                    events JSON Lines
    ┌──────────────┐
-   │ idps-offline │  main.py --pcap TEST/<tc>/input.pcap  (không mạng, không capability)
+   │ idps-offline │  main.py --pcap TEST/<bài>/<tc>/input.pcap  (không mạng, không capability)
    └──────────────┘
 ```
 
@@ -46,7 +46,7 @@ Toàn bộ hệ thống chạy bằng **Docker Compose**: bốn service trên ha
 | `victim` | `idps-victim` | Dịch vụ đích: nginx (`:80`, `:8081`), dnsmasq (`:53`, zone `victim.lab`), aiosmtpd (`:25`) | `cap_drop: ALL` + `NET_ADMIN`, `NET_BIND_SERVICE`, `CHOWN`, `SETUID`, `SETGID` |
 
 `idps` và `idps-offline` build từ **một image duy nhất**, tức chế độ live và chế độ PCAP chạy **cùng một
-mã nguồn** — điều kiện để test E2E ở `TEST/E2E-01_live-vs-pcap/` có nghĩa.
+mã nguồn** — điều kiện để test E2E ở `TEST/Bai-tap-01/E2E-01_live-vs-pcap/` có nghĩa.
 
 ### 2.2 Mạng và địa chỉ
 
@@ -82,7 +82,8 @@ idps/decode/            ethernet.py → ipv4.py → tcp.py / udp.py → detector
                         pipeline.py (process_frame: một frame → một event), common.py (ParseResult, need)
 idps/output/jsonl.py    ghi JSON Lines, flush từng dòng
 tests/                  595 test; tests/tools/make_bad_pcaps.py sinh PCAP lỗi cho TC-11/TC-12
-TEST/                   bằng chứng test: mỗi thư mục con một test case
+TEST/Bai-tap-01/        bằng chứng test bài 1: 13 TC + 1 E2E, mỗi test case một thư mục
+TEST/Bai-tap-02/        bằng chứng test bài 2: T01…T14, mỗi test case một thư mục
 ```
 
 Một frame vào, **đúng một** dòng JSON ra — kể cả khi packet hỏng hay không nhận ra giao thức; lúc đó
@@ -124,43 +125,63 @@ docker compose run --rm idps-offline python -m pytest -q      # 595 passed
 
 ### 2.6 Chạy lại một test case
 
-Mỗi thư mục con của `TEST/` có `input*.pcap` (đầu vào đã commit), `output*.jsonl` (kết quả đã commit),
-`run.log` và `README.md` mô tả kịch bản + cách tái hiện. Chạy lại một test case là chạy lại đúng file
-PCAP đó và so sánh — kết quả phải giống **từng byte**:
+Mỗi test case là một thư mục con của `TEST/Bai-tap-01/` (bài 1) hoặc `TEST/Bai-tap-02/` (bài 2), gồm
+`input*.pcap` (đầu vào đã commit), `output*.jsonl` (+ `flows*.jsonl` ở bài 2), `run.log`, `ket-qua.txt`
+(bản ghi kết quả dạng văn bản để đọc trực tiếp) và `README.md` mô tả kịch bản + cách tái hiện. Chạy lại
+một test case là chạy lại đúng file PCAP đó và so sánh — kết quả phải giống **từng byte**:
 
 ```sh
-TC=TEST/TC-04_http-get
+TC=TEST/Bai-tap-01/TC-04_http-get
 docker compose run --rm idps-offline python main.py --pcap $TC/input.pcap -o $TC/output.jsonl
 git status --short $TC        # không in gì  →  output khớp từng byte với bản đã commit
 ```
 
-Chạy lại **toàn bộ** bằng chứng (16 tệp output của 14 test case):
+Chạy lại **toàn bộ** bằng chứng bài 1 (16 tệp output của 14 test case):
 
 ```sh
-for f in TEST/*/input*.pcap; do
+for f in TEST/Bai-tap-01/*/input*.pcap; do
     d=$(dirname "$f"); b=$(basename "$f" .pcap)
     case "$d" in *E2E-01*) out="$d/pcap.jsonl";; *) out="$d/${b/input/output}.jsonl";; esac
     docker compose run --rm idps-offline python main.py --pcap "$f" -o "$out" > /dev/null
 done
-git status --short TEST/       # rỗng  →  cả 16 tệp khớp từng byte
+git status --short TEST/Bai-tap-01/     # rỗng  →  cả 16 tệp khớp từng byte
+```
+
+Bài 2 thêm `--flow-output`, và T12 phải truyền `--set tcp.new=1` (test case đó đo chính ngưỡng hết hạn
+— chạy bằng ngưỡng mặc định 60 giây thì không flow nào rời bảng):
+
+```sh
+for f in TEST/Bai-tap-02/*/input*.pcap; do
+    d=$(dirname "$f"); b=$(basename "$f" .pcap)
+    case "$d" in *T12_*) extra="--set tcp.new=1";; *) extra="";; esac
+    docker compose run --rm idps-offline python main.py --pcap "$f" \
+        -o "$d/${b/input/output}.jsonl" --flow-output "$d/${b/input/flows}.jsonl" $extra > /dev/null
+done
+git status --short TEST/Bai-tap-02/     # rỗng  →  cả 30 tệp khớp từng byte
+```
+
+Sinh lại `ket-qua.txt` sau khi chạy lại (chỉ đọc các tệp đã có, không cần Docker):
+
+```sh
+python3 tests/tools/make_evidence.py        # ghi lại ket-qua.txt của cả 28 test case
 ```
 
 `live.jsonl` của `E2E-01` là ngoại lệ duy nhất không tái sinh được bằng lệnh trên: nó đến từ một lần bắt
 gói trực tiếp, nên nhãn thời gian và số hiệu cổng của lần chạy sau sẽ khác. Cách kiểm chứng nó nằm trong
-`TEST/E2E-01_live-vs-pcap/README.md`.
+`TEST/Bai-tap-01/E2E-01_live-vs-pcap/README.md`.
 
 ## 3. Chức năng dự kiến
 
 | # | Task | Trạng thái | Bằng chứng / ghi chú |
 |---|------|-----------|---|
-| 1 | Thu thập packet | ☑ | `idps/capture/live.py` (AF_PACKET), `idps/capture/pcap.py`; live và PCAP cho cùng kết quả — `TEST/E2E-01_live-vs-pcap/` |
+| 1 | Thu thập packet | ☑ | `idps/capture/live.py` (AF_PACKET), `idps/capture/pcap.py`; live và PCAP cho cùng kết quả — `TEST/Bai-tap-01/E2E-01_live-vs-pcap/` |
 | 2 | Parser TCP, UDP | ☑ | `idps/decode/tcp.py`, `udp.py` (và `ethernet.py`, `ipv4.py` bên dưới); TC-01, TC-02, TC-03 |
 | 3 | Parser DNS, HTTP | ☑ | `idps/decode/http.py`, `dns.py`, thêm `smtp.py` ngoài yêu cầu; TC-04…TC-08, TC-09, TC-10, TC-13 |
 | 4 | Trích xuất feature | ☐ | bài sau; mọi event đã có đủ 5-tuple để ghép theo flow |
 | 5 | Phát hiện port scan | ☐ | bài sau |
 | 6 | Cảnh báo và ghi log | ☐ | bài sau; bài 1 đã có bộ ghi JSON Lines `idps/output/jsonl.py` |
 | 7 | Chức năng chặn (IPS) | ☐ | bài sau; sẽ cần thêm capability `NET_ADMIN` cho cảm biến |
-| 8 | Test cases | ☑ | phạm vi bài 1: 14 test case trong `TEST/` (13 TC + 1 E2E), 595 test đơn vị trong `tests/` |
+| 8 | Test cases | ☑ | bài 1: 14 test case trong `TEST/Bai-tap-01/` (13 TC + 1 E2E) · bài 2: 14 test case trong `TEST/Bai-tap-02/` (T01…T14) |
 
 Packet lạ và packet hỏng cũng có bằng chứng riêng: TC-11 (`UNKNOWN` ở cả bốn tầng), TC-12 (10 loại lỗi,
 0 lỗi `internal`, exit 0).
@@ -175,8 +196,9 @@ Packet lạ và packet hỏng cũng có bằng chứng riêng: TC-11 (`UNKNOWN` 
 
 ## 5. Kiểm thử
 
-Mỗi test case là một thư mục con trong `TEST/`, gồm mô tả kịch bản, cách tái hiện, dữ liệu đầu vào,
-log/cảnh báo thu được và nhận xét kết quả.
+Mỗi test case là một thư mục con trong `TEST/Bai-tap-01/` hoặc `TEST/Bai-tap-02/`, gồm mô tả kịch bản,
+cách tái hiện, dữ liệu đầu vào, log/cảnh báo thu được và nhận xét kết quả. `ket-qua.txt` trong mỗi thư
+mục là bản ghi kết quả đọc được ngay, không phải chạy lại mới thấy.
 
 ## 6. Sử dụng công cụ AI
 

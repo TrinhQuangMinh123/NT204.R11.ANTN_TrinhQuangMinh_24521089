@@ -33,7 +33,7 @@ thừa, không sinh bỏ sót — với một IDS đó là đánh đổi đúng 
 **Kiểm chứng.** Ba test mới trong `tests/test_http.py`: dòng sau dòng rác vẫn được đọc; mọi dòng sai
 đều được báo; ca né luật cụ thể là `Host` thật bị giấu dưới một dòng rác. Bộ test đầy đủ: 792 pass.
 
-**Bằng chứng test cũ không đổi.** Trong gói HTTP hỏng của bài 1 (`TEST/TC-12_malformed-packet/`),
+**Bằng chứng test cũ không đổi.** Trong gói HTTP hỏng của bài 1 (`TEST/Bai-tap-01/TC-12_malformed-packet/`),
 dòng chứa byte rác tình cờ là dòng header **cuối cùng**, nên không có dòng nào phía dưới để đọc tiếp
 — kết quả của gói đó giữ nguyên từng ký tự. Ca né luật vì vậy chỉ được kiểm bằng test đơn vị, chưa có
 PCAP riêng.

@@ -23,7 +23,7 @@ giống nhau, nên `git diff` trên file bằng chứng chỉ khác khi nội du
 packet bắt trên chính máy gửi thường có checksum 0 hoặc sai). Đặt 0 vì thế không
 tạo ra lỗi ngoài ý muốn, và nó cũng đúng là thứ hay thấy trên dây thật.
 
-Chạy:  python tests/tools/make_bad_pcaps.py            # ghi vào TEST/
+Chạy:  python tests/tools/make_bad_pcaps.py            # ghi vào TEST/Bai-tap-01/
        python tests/tools/make_bad_pcaps.py --check    # in sha256, không ghi
 """
 import argparse
@@ -284,8 +284,8 @@ FILES = (
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--out-dir", default="TEST", type=Path,
-                        help="thư mục gốc chứa các TEST/TC-xx_… (mặc định TEST)")
+    parser.add_argument("--out-dir", default="TEST/Bai-tap-01", type=Path,
+                        help="thư mục chứa các TC-xx_… (mặc định TEST/Bai-tap-01)")
     parser.add_argument("--check", action="store_true",
                         help="chỉ in sha256 và bảng packet, không ghi file")
     args = parser.parse_args()

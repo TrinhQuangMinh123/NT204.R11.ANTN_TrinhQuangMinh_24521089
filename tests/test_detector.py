@@ -200,7 +200,7 @@ def test_http_registry_entry_points_at_the_http_parser():
 
 # --- T8.2: DNS (REQ-10.2, 11.2, Phụ lục C, NFR-6) ---------------------------
 
-# Query "victim.lab" A, đúng message mà `dig` gửi trong lab (xem TEST/TC-07).
+# Query "victim.lab" A, đúng message mà `dig` gửi trong lab (xem TEST/Bai-tap-01/TC-07).
 DNS_QUERY = bytes.fromhex(
     "1234" "0100" "0001" "0000" "0000" "0000"      # header: 1 question
     "06" "7669" "6374696d" "03" "6c6162" "00"      # victim.lab
@@ -289,7 +289,7 @@ def test_adding_dns_did_not_change_http_detection():
 # --- T9.2: SMTP (REQ-10.2, 11.3, Phụ lục C, NFR-6) --------------------------
 
 EHLO = b"EHLO attacker.lab\r\n"
-# Banner aiosmtpd gửi ra ngay khi TCP bắt tay xong (xem TEST/TC-10).
+# Banner aiosmtpd gửi ra ngay khi TCP bắt tay xong (xem TEST/Bai-tap-01/TC-10).
 BANNER = b"220 victim.lab Python SMTP 1.4.6\r\n"
 SMTP_PORT = 25
 SUBMISSION_PORT = 2525       # port lạ nhưng payload vẫn là SMTP (REQ-11.3)

@@ -3,7 +3,7 @@
 Payload trong file này viết thẳng dưới dạng bytes chứ không bắt từ lab, vì phần
 lớn các ca cần kiểm là những thứ một server thật KHÔNG BAO GIỜ gửi: reply nhiều
 dòng mang hai mã khác nhau, byte 8 bit trong một lệnh, dòng kết thúc bằng LF
-trần. Bằng chứng trên traffic thật nằm ở TEST/TC-09 và TEST/TC-10.
+trần. Bằng chứng trên traffic thật nằm ở TEST/Bai-tap-01/TC-09 và TEST/Bai-tap-01/TC-10.
 """
 import random
 
@@ -13,7 +13,7 @@ from idps.decode.smtp import (APP_FIELDS, COMMANDS, command_at_start,
                               parse_smtp, reply_code_at_start,
                               reply_shape_fits, stray_eol_offset)
 
-# Reply chào của aiosmtpd trong lab (xem TEST/TC-10), dùng lại nhiều lần.
+# Reply chào của aiosmtpd trong lab (xem TEST/Bai-tap-01/TC-10), dùng lại nhiều lần.
 GREETING = b"220 victim.lab Python SMTP 1.4.6\r\n"
 # Reply nhiều dòng của EHLO: hai dòng "-" rồi một dòng " " kết thúc (RFC 5321
 # §4.2.1). Đây là ca REQ-9.3.

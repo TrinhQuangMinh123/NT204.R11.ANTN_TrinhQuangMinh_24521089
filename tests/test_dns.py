@@ -3,7 +3,7 @@
 Mọi message trong file này được dựng bằng `struct`/hex thay vì bắt từ lab: chỉ
 cách đó mới tạo được các ca mà một server thật không bao giờ gửi (con trỏ vòng
 lặp, ANCOUNT sai, nhãn có loại reserved) — mà đó chính là các ca REQ-8.4/8.5
-nhắm tới. Bằng chứng trên traffic thật nằm ở TEST/TC-07 và TEST/TC-08.
+nhắm tới. Bằng chứng trên traffic thật nằm ở TEST/Bai-tap-01/TC-07 và TEST/Bai-tap-01/TC-08.
 """
 import base64
 import struct

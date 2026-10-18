@@ -26,7 +26,7 @@ trong log.
 **Tất định:** timestamp là hằng số, không có `time.time()` hay số ngẫu nhiên.
 Chạy hai lần → `sha256sum` giống nhau (I-21).
 
-Chạy:  python tests/tools/make_timeout_pcap.py          # ghi vào TEST/
+Chạy:  python tests/tools/make_timeout_pcap.py          # ghi vào TEST/Bai-tap-02/
        python tests/tools/make_timeout_pcap.py --check  # in sha256, không ghi
 """
 import argparse
@@ -83,8 +83,8 @@ def t12_records():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--out-dir", default="TEST", type=Path,
-                        help="thư mục gốc chứa TEST/T12_… (mặc định TEST)")
+    parser.add_argument("--out-dir", default="TEST/Bai-tap-02", type=Path,
+                        help="thư mục chứa T12_… (mặc định TEST/Bai-tap-02)")
     parser.add_argument("--check", action="store_true",
                         help="chỉ in sha256 và bảng packet, không ghi file")
     args = parser.parse_args()
