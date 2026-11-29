@@ -1,0 +1,3 @@
+alert tcp 10.10.0.10 any -> 10.20.0.10 80 (msg:"A client to server one-way"; content:"HTTP/1.1"; sid:1000001; rev:1;)
+alert tcp 10.10.0.10 any <> 10.20.0.10 80 (msg:"B bidirectional"; content:"HTTP/1.1"; sid:1000002; rev:1;)
+alert tcp 10.20.0.10 80 -> 10.10.0.10 any (msg:"C server to client one-way"; content:"HTTP/1.1"; sid:1000003; rev:1;)
