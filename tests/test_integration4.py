@@ -114,3 +114,69 @@ def test_rules_files_is_ignored_in_alerts_from(work):
 def test_alerts_from_runs_with_alert_disabled(work):
     result = run_from(work, "det.jsonl", "--set", "alert.enabled=false")
     assert result.returncode == 0 and "alert_accepted=2" in result.stdout
+
+
+# --- 4.2 chế độ packet --------------------------------------------------------
+
+BT3 = ROOT / "TEST" / "BT3" / "TC-14_detection-event"
+
+
+@pytest.fixture
+def pcap(tmp_path):
+    out = tmp_path / "pcap"
+    subprocess.run([sys.executable, str(ROOT / "tests" / "tools" / "make_bt3_pcaps.py"),
+                    "--out-dir", str(out), "TC-14"], check=True, capture_output=True)
+    found = list(out.rglob("input.pcap"))
+    assert len(found) == 1
+    return found[0]
+
+
+def run_packet(work, pcap, tag, *extra):
+    return run(work, "--pcap", pcap, "-o", f"{tag}-ev.jsonl", "--flow-output", f"{tag}-fl.jsonl",
+               "--detection-output", f"{tag}-det.jsonl", "--set", f"rules.files={BT3 / 'local.rules'}",
+               "--set", f"alert.storage_path={tag}-alerts.jsonl", *extra)
+
+
+def test_alert_on_off_leaves_other_outputs_identical(work, pcap):
+    off = run_packet(work, pcap, "off")
+    on = run_packet(work, pcap, "on", "--set", "alert.enabled=true")
+    assert off.returncode == 0 and on.returncode == 0, on.stderr
+    for name in ("ev", "fl", "det"):
+        assert (work / f"off-{name}.jsonl").read_bytes() == (work / f"on-{name}.jsonl").read_bytes()
+    assert not (work / "off-alerts.jsonl").exists()
+    assert len(store(work, "on-alerts.jsonl")) == 2
+
+
+def test_packet_store_equals_alerts_from_store(work, pcap):
+    run_packet(work, pcap, "on", "--set", "alert.enabled=true")
+    offline = run_from(work, work / "on-det.jsonl", "--set", "alert.storage_path=off-alerts.jsonl")
+    assert offline.returncode == 0, offline.stderr
+    assert (work / "on-alerts.jsonl").read_bytes() == (work / "off-alerts.jsonl").read_bytes()
+
+
+def test_alert_config_line_order(work, pcap):
+    out = run_packet(work, pcap, "on", "--set", "alert.enabled=true").stdout.splitlines()
+    heads = [ln.split("=")[0] for ln in out]
+    assert heads.index("rules_valid") < heads.index("alert_config") < heads.index("config")
+    assert out[-1].startswith("alert_in=2 ")
+    assert out[-2].startswith("detect_events=")
+
+
+def test_enabled_without_rules_warns_and_runs_as_task3(work, pcap):
+    result = run(work, "--pcap", pcap, "-o", "ev.jsonl", "--flow-output", "fl.jsonl",
+                 "--set", "alert.enabled=true")
+    assert result.returncode == 0, result.stderr
+    assert "alert warning: alert enabled but no rules" in result.stderr
+    assert "alert_" not in result.stdout and not (work / "alerts.jsonl").exists()
+
+
+def test_disabled_stdout_has_no_alert_lines(work, pcap):
+    result = run_packet(work, pcap, "off")
+    assert "alert_" not in result.stdout and "[A" not in result.stdout
+
+
+def test_unwritable_store_in_packet_mode_exits_1_before_processing(work, pcap):
+    result = run_packet(work, pcap, "on", "--set", "alert.enabled=true",
+                        "--set", "alert.storage_path=nodir/a.jsonl")
+    assert result.returncode == 1 and "nodir/a.jsonl" in result.stderr
+    assert "processed=" not in result.stdout

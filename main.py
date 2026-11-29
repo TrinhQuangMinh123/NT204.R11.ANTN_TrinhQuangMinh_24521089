@@ -240,13 +240,14 @@ def run_alerts_from(args, config) -> int:
     return EXIT_OK
 
 
-def build_engine(args, report, tracker):
+def build_engine(args, report, tracker, extra_sinks=()):
     """Engine bài 3: chỉ mục từ rule valid + detections.jsonl + flow context của tracker.
 
     `tracker.flow_context` được TIÊM vào để engine không import idps.process (ADR-29).
     Mở file output ở đây nên lỗi ghi lộ ra trước packet đầu tiên (Requirement 14.10).
     """
-    return DetectionEngine(Repository(report.rules), [JsonlWriter(args.detection_output)],
+    writer = JsonlWriter(args.detection_output)
+    return DetectionEngine(Repository(report.rules), [writer, *extra_sinks],
                            tracker.flow_context, stderr_line)
 
 
@@ -396,6 +397,18 @@ def main(argv=None) -> int:
         if args.check_rules:
             return EXIT_OK              # rule hỏng vẫn exit 0 (Requirement 16.4)
 
+    # Alert chỉ chạy khi bật VÀ có rule (1.7); tắt thì không in gì thêm (13.4).
+    manager = None
+    if config["alert.enabled"]:
+        if not rule_files:
+            print("alert warning: alert enabled but no rules", file=sys.stderr, flush=True)
+        else:
+            try:
+                manager = build_alert_manager(config)
+            except OSError as exc:
+                return fail(f"cannot open output: {exc.filename}: {exc.strerror}")
+            print(alert_config_line(config))
+
     # Flow writer + sink TRƯỚC nguồn (REQ-13.4, 20.4, 35.7, §8.2): chạy live 10
     # phút rồi mới phát hiện không ghi được file là mất trắng. Bắt Exception chứ
     # không chỉ OSError vì module bài sau có thể mở tài nguyên khác.
@@ -414,10 +427,12 @@ def main(argv=None) -> int:
     engine = None
     if rule_files:
         try:
-            engine = build_engine(args, report, tracker)
+            engine = build_engine(args, report, tracker, [manager] if manager else ())
         except Exception as exc:  # noqa: BLE001
             for sink in sinks:
                 sink.close()
+            if manager is not None:
+                manager.close()
             return fail(f"cannot open output: {exc}")
         # Sau bộ ghi events (ADR-28): engine chỉ đọc, và nhận cả event bị chain chặn.
         sinks.append(engine)
@@ -452,6 +467,8 @@ def main(argv=None) -> int:
     print(flow_stats_line(chain, tracker))
     if engine is not None:
         print(engine.line())
+    if manager is not None:
+        print(manager.line())
     return EXIT_OK
 
 
