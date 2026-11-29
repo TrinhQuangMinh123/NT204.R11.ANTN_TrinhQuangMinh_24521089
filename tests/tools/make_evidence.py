@@ -26,6 +26,12 @@ từng khoá, từng giá trị, đúng thứ tự khoá mà chương trình đ�
 xuống dòng. Bản gốc một-dòng-một-event vẫn nằm cạnh đó, và `md5` của nó được ghi
 trong tệp để đối chiếu.
 
+**Bài 3 (có `*.rules`).** Thư mục có `*.rules` cũng là test case, kể cả khi không có
+PCAP (TC1–TC4 chỉ nạp rule bằng `--check-rules`). Khi đó mục LỆNH in đúng `RUN3` của
+`tasks.md`, và mục ĐẦU VÀO in nguyên văn từng tệp rule cùng md5 — người chấm đọc
+được rule đã chạy ngay trong `ket-qua.txt`. Thư mục không có `*.rules` thì đầu ra
+không đổi một byte so với bài 1–2.
+
 Chạy:  python3 tests/tools/make_evidence.py                     # ghi lại cả 28 test case
        python3 tests/tools/make_evidence.py --check             # so, không ghi; lệch -> exit 1
        python3 tests/tools/make_evidence.py --check TEST/Bai-tap-02       # một bài tập
@@ -48,6 +54,9 @@ CASE_EXTRA_ARGS = {"T12_idle-timeout": "--set tcp.new=1"}
 
 # Tệp không sinh lại được bằng `--pcap`: nó đến từ một lần bắt gói trực tiếp,
 # nên nhãn thời gian và cổng nguồn của lần chạy sau sẽ khác (xem README của E2E-01).
+# Tên nhãn của bản ghi trong hai tệp mới của bài 3; tệp khác giữ nhãn "event".
+RECORD_KIND = {"detections.jsonl": "Detection Event", "rule-report.jsonl": "rule"}
+
 NOT_REPRODUCIBLE = {"live.jsonl": "bắt trực tiếp trên interface, không sinh lại bằng --pcap"}
 
 
@@ -75,8 +84,46 @@ def variants(case_dir: Path):
     return plan
 
 
+def rule_files(case_dir: Path) -> list:
+    """Các `*.rules` trong thư mục, xếp theo tên (thứ tự nạp = thứ tự tên)."""
+    return sorted(case_dir.glob("*.rules"))
+
+
+def run3_block(case_dir: Path, plan, rules) -> list:
+    """`RUN3` của tasks.md, suy từ tệp có mặt: có PCAP -> chạy pipeline + engine,
+    không có -> chỉ `--check-rules`. `2>&1` nằm TRONG container để thứ tự dòng
+    stdout/stderr không phụ thuộc host (đo ở tasks.md, mục "Chốt stdout/stderr")."""
+    args = []
+    if plan:
+        pcap, output, flows = plan[0]
+        args.append(f"--pcap $TC/{pcap.name}")
+        if output is not None:
+            args.append(f"-o $TC/{output.name}")
+        if flows is not None:
+            args.append(f"--flow-output $TC/{flows.name}")
+        if (case_dir / "detections.jsonl").exists():
+            args.append("--detection-output $TC/detections.jsonl")
+    else:
+        args.append("--check-rules")
+    if (case_dir / "rule-report.jsonl").exists():
+        args.append("--rule-report $TC/rule-report.jsonl")
+    args.append("--set rules.files=" + ",".join(f"$TC/{r.name}" for r in rules))
+    extra = CASE_EXTRA_ARGS.get(case_dir.name, "")
+    if extra:
+        args.append(extra)
+    return ["export HOST_UID=$(id -u) HOST_GID=$(id -g)",
+            f"TC={case_dir.as_posix()}",
+            'docker compose run --rm -T idps-offline sh -c "python main.py '
+            + " ".join(args) + ' 2>&1" > /tmp/raw.log 2>&1; code=$?',
+            "grep -v '^ *Container ' /tmp/raw.log > $TC/run.log; "
+            'echo "exit=$code" >> $TC/run.log']
+
+
 def command_block(case_dir: Path, plan) -> list:
     """Lệnh tái hiện, viết lại từ đúng các tệp đang có trong thư mục."""
+    rules = rule_files(case_dir)
+    if rules:
+        return run3_block(case_dir, plan, rules)
     extra = CASE_EXTRA_ARGS.get(case_dir.name, "")
     lines = ["export HOST_UID=$(id -u) HOST_GID=$(id -g)",
              f"TC={case_dir.as_posix()}"]
@@ -125,6 +172,11 @@ def render(case_dir: Path) -> str:
 
     section += 1
     lines += [f"[{section}] ĐẦU VÀO", THIN]
+    for rules_file in rule_files(case_dir):
+        raw = rules_file.read_bytes()
+        lines.append(f"{rules_file.name} — {len(raw)} byte  (md5 {hashlib.md5(raw).hexdigest()})")
+        lines += raw.decode().splitlines()
+        lines.append("")
     for pcap, _output, _flows in plan:
         data = pcap.read_bytes()
         lines.append(f"{pcap.name} — {len(data)} byte")
@@ -157,7 +209,7 @@ def render(case_dir: Path) -> str:
         note = NOT_REPRODUCIBLE.get(path.name, "")
         title = f"[{section}] KẾT QUẢ — {path.name}"
         lines += [title + (f"  ({note})" if note else ""), THIN]
-        lines += records_block(path, "event") + [""]
+        lines += records_block(path, RECORD_KIND.get(path.name, "event")) + [""]
 
     section += 1
     lines += [f"[{section}] GHI CHÚ", THIN,
@@ -174,21 +226,25 @@ def render(case_dir: Path) -> str:
     return "\n".join(lines)
 
 
+def is_case(path: Path) -> bool:
+    return any(path.glob("input*.pcap")) or any(path.glob("*.rules"))
+
+
 def case_dirs(targets) -> list:
     """Mọi thư mục test case nằm trong các đường dẫn đã cho.
 
-    Dấu hiệu của một test case là có `input*.pcap` — không phải tên thư mục, không
-    phải độ sâu. Nhờ vậy cùng một lệnh nhận cả `TEST`, cả `TEST/Bai-tap-02`, cả
+    Dấu hiệu của một test case là có `input*.pcap` hoặc `*.rules` (TC1–TC4 của
+    bài 3 không có PCAP) — không phải tên thư mục, không phải độ sâu. Nhờ vậy cùng một lệnh nhận cả `TEST`, cả `TEST/Bai-tap-02`, cả
     một test case cụ thể, và thêm một bài tập nữa thì không phải sửa script.
     """
     found = []
     for target in targets or ["TEST"]:
         path = Path(target)
-        if any(path.glob("input*.pcap")):
+        if is_case(path):
             found.append(path)
             continue
         found += sorted(child for child in path.rglob("*")
-                        if child.is_dir() and any(child.glob("input*.pcap")))
+                        if child.is_dir() and is_case(child))
     return found
 
 
@@ -202,7 +258,7 @@ def main() -> int:
 
     cases = case_dirs(args.cases)
     if not cases:
-        print("không có thư mục test case nào (thư mục test case là thư mục có input*.pcap)",
+        print("không có thư mục test case nào (thư mục test case là thư mục có input*.pcap hoặc *.rules)",
               file=sys.stderr)
         return 1
 
