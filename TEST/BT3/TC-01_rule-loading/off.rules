@@ -1,0 +1,1 @@
+alert tcp any any -> any 8080 (msg:"TC01 off.rules"; content:"off"; sid:1000004; rev:1;)

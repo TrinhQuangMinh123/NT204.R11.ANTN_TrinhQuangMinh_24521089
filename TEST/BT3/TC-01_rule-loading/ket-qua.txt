@@ -1,0 +1,334 @@
+==============================================================================
+TEST CASE : TC-01_rule-loading
+BÀI TẬP   : BT3
+THƯ MỤC   : TEST/BT3/TC-01_rule-loading
+==============================================================================
+
+[1] LỆNH CHẠY LẠI
+------------------------------------------------------------------------------
+export HOST_UID=$(id -u) HOST_GID=$(id -g)
+TC=TEST/BT3/TC-01_rule-loading
+docker compose run --rm -T idps-offline sh -c "python main.py --check-rules --rule-report $TC/rule-report.jsonl --set rules.files=$TC/a.rules,$TC/b.rules,$TC/off.rules --set rules.disabled_files=$TC/off.rules --set rules.disabled_sids=1000002 2>&1" > /tmp/raw.log 2>&1; code=$?
+grep -v '^ *Container ' /tmp/raw.log > $TC/run.log; echo "exit=$code" >> $TC/run.log
+
+[2] ĐẦU VÀO
+------------------------------------------------------------------------------
+a.rules — 309 byte  (md5 c5437b86b84102cbaaa10780cb382362)
+# TC-01 a.rules: comment, dong trong, comment ket thuc bang dau gach cheo nguoc \
+
+# comment nay ket thuc bang \
+alert tcp any any -> any 80 (msg:"TC01 joined GET"; \
+    content:"GET"; \
+    sid:1000001; rev:1;)
+
+alert udp any any -> any 53 (msg:"TC01 udp disabled by sid"; content:"x"; sid:1000002; rev:1;)
+
+b.rules — 86 byte  (md5 5addbbc3b111b67e1e62bba28ffb5ba3)
+alert tcp any any -> any 443 (msg:"TC01 b.rules"; content:"abc"; sid:1000003; rev:1;)
+
+off.rules — 89 byte  (md5 35211bb8a92fe3aaf9e019361b7aede7)
+alert tcp any any -> any 8080 (msg:"TC01 off.rules"; content:"off"; sid:1000004; rev:1;)
+
+
+[3] CHƯƠNG TRÌNH IN RA (run.log, nguyên văn)
+------------------------------------------------------------------------------
+rules_config={"disabled_files":["TEST/BT3/TC-01_rule-loading/off.rules"],"disabled_sids":[1000002],"files":["TEST/BT3/TC-01_rule-loading/a.rules","TEST/BT3/TC-01_rule-loading/b.rules","TEST/BT3/TC-01_rule-loading/off.rules"]}
+rules_valid=2 rules_invalid=0 rules_unsupported=0 rules_disabled=2 rules_duplicate=0
+exit=0
+
+[4] KẾT QUẢ — rule-report.jsonl
+------------------------------------------------------------------------------
+rule-report.jsonl — 4 dòng, mỗi dòng một rule  (md5 b4aee934788b4352082193317a07a628)
+
+-- dòng 1/4 ------------------------------------------------------------------
+{
+  "file": "TEST/BT3/TC-01_rule-loading/a.rules",
+  "line": 4,
+  "status": "valid",
+  "reason": null,
+  "rule": {
+    "order": 0,
+    "file": "TEST/BT3/TC-01_rule-loading/a.rules",
+    "line": 4,
+    "action": "alert",
+    "protocol": "tcp",
+    "src_addr": {
+      "net": 0,
+      "prefix": 0
+    },
+    "src_ports": {
+      "low": 0,
+      "high": 65535,
+      "kind": "any"
+    },
+    "direction": "->",
+    "dst_addr": {
+      "net": 0,
+      "prefix": 0
+    },
+    "dst_ports": {
+      "low": 80,
+      "high": 80,
+      "kind": "single"
+    },
+    "options": [
+      [
+        "msg",
+        "\"TC01 joined GET\""
+      ],
+      [
+        "content",
+        "\"GET\""
+      ],
+      [
+        "sid",
+        "1000001"
+      ],
+      [
+        "rev",
+        "1"
+      ]
+    ],
+    "sid": 1000001,
+    "rev": 1,
+    "priority": null,
+    "msg": "TC01 joined GET",
+    "classtype": null,
+    "contents": [
+      {
+        "pattern": "GET",
+        "nocase": false,
+        "offset": null,
+        "depth": null,
+        "distance": null,
+        "within": null,
+        "relative": false
+      }
+    ],
+    "flow": null,
+    "flags": null,
+    "dsize": null
+  }
+}
+-- dòng 2/4 ------------------------------------------------------------------
+{
+  "file": "TEST/BT3/TC-01_rule-loading/a.rules",
+  "line": 8,
+  "status": "disabled",
+  "reason": "sid b\u1ecb t\u1eaft",
+  "rule": {
+    "order": 0,
+    "file": "TEST/BT3/TC-01_rule-loading/a.rules",
+    "line": 8,
+    "action": "alert",
+    "protocol": "udp",
+    "src_addr": {
+      "net": 0,
+      "prefix": 0
+    },
+    "src_ports": {
+      "low": 0,
+      "high": 65535,
+      "kind": "any"
+    },
+    "direction": "->",
+    "dst_addr": {
+      "net": 0,
+      "prefix": 0
+    },
+    "dst_ports": {
+      "low": 53,
+      "high": 53,
+      "kind": "single"
+    },
+    "options": [
+      [
+        "msg",
+        "\"TC01 udp disabled by sid\""
+      ],
+      [
+        "content",
+        "\"x\""
+      ],
+      [
+        "sid",
+        "1000002"
+      ],
+      [
+        "rev",
+        "1"
+      ]
+    ],
+    "sid": 1000002,
+    "rev": 1,
+    "priority": null,
+    "msg": "TC01 udp disabled by sid",
+    "classtype": null,
+    "contents": [
+      {
+        "pattern": "x",
+        "nocase": false,
+        "offset": null,
+        "depth": null,
+        "distance": null,
+        "within": null,
+        "relative": false
+      }
+    ],
+    "flow": null,
+    "flags": null,
+    "dsize": null
+  }
+}
+-- dòng 3/4 ------------------------------------------------------------------
+{
+  "file": "TEST/BT3/TC-01_rule-loading/b.rules",
+  "line": 1,
+  "status": "valid",
+  "reason": null,
+  "rule": {
+    "order": 1,
+    "file": "TEST/BT3/TC-01_rule-loading/b.rules",
+    "line": 1,
+    "action": "alert",
+    "protocol": "tcp",
+    "src_addr": {
+      "net": 0,
+      "prefix": 0
+    },
+    "src_ports": {
+      "low": 0,
+      "high": 65535,
+      "kind": "any"
+    },
+    "direction": "->",
+    "dst_addr": {
+      "net": 0,
+      "prefix": 0
+    },
+    "dst_ports": {
+      "low": 443,
+      "high": 443,
+      "kind": "single"
+    },
+    "options": [
+      [
+        "msg",
+        "\"TC01 b.rules\""
+      ],
+      [
+        "content",
+        "\"abc\""
+      ],
+      [
+        "sid",
+        "1000003"
+      ],
+      [
+        "rev",
+        "1"
+      ]
+    ],
+    "sid": 1000003,
+    "rev": 1,
+    "priority": null,
+    "msg": "TC01 b.rules",
+    "classtype": null,
+    "contents": [
+      {
+        "pattern": "abc",
+        "nocase": false,
+        "offset": null,
+        "depth": null,
+        "distance": null,
+        "within": null,
+        "relative": false
+      }
+    ],
+    "flow": null,
+    "flags": null,
+    "dsize": null
+  }
+}
+-- dòng 4/4 ------------------------------------------------------------------
+{
+  "file": "TEST/BT3/TC-01_rule-loading/off.rules",
+  "line": 1,
+  "status": "disabled",
+  "reason": "file b\u1ecb t\u1eaft",
+  "rule": {
+    "order": 0,
+    "file": "TEST/BT3/TC-01_rule-loading/off.rules",
+    "line": 1,
+    "action": "alert",
+    "protocol": "tcp",
+    "src_addr": {
+      "net": 0,
+      "prefix": 0
+    },
+    "src_ports": {
+      "low": 0,
+      "high": 65535,
+      "kind": "any"
+    },
+    "direction": "->",
+    "dst_addr": {
+      "net": 0,
+      "prefix": 0
+    },
+    "dst_ports": {
+      "low": 8080,
+      "high": 8080,
+      "kind": "single"
+    },
+    "options": [
+      [
+        "msg",
+        "\"TC01 off.rules\""
+      ],
+      [
+        "content",
+        "\"off\""
+      ],
+      [
+        "sid",
+        "1000004"
+      ],
+      [
+        "rev",
+        "1"
+      ]
+    ],
+    "sid": 1000004,
+    "rev": 1,
+    "priority": null,
+    "msg": "TC01 off.rules",
+    "classtype": null,
+    "contents": [
+      {
+        "pattern": "off",
+        "nocase": false,
+        "offset": null,
+        "depth": null,
+        "distance": null,
+        "within": null,
+        "relative": false
+      }
+    ],
+    "flow": null,
+    "flags": null,
+    "dsize": null
+  }
+}
+
+[5] GHI CHÚ
+------------------------------------------------------------------------------
+Bản gốc một-dòng-một-bản-ghi nằm trong các tệp .jsonl cùng thư mục; mục
+KẾT QUẢ ở trên là chính các tệp đó in nhiều dòng, không sửa giá trị nào.
+Kịch bản, yêu cầu được kiểm chứng và điều kiện dừng: README.md cùng thư mục.
+Test case nhiều ca thì mục LỆNH CHẠY LẠI xếp theo tên tệp; thứ tự của lần chạy
+gốc đọc trong run.log.
+Tệp này do script ghép lại từ các tệp đã commit, nên sinh lại luôn ra kết quả
+giống từng byte:
+    python3 tests/tools/make_evidence.py TEST/BT3/TC-01_rule-loading
+    python3 tests/tools/make_evidence.py --check TEST/BT3/TC-01_rule-loading

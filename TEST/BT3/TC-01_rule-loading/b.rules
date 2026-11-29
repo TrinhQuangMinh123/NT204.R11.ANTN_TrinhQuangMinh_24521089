@@ -1,0 +1,1 @@
+alert tcp any any -> any 443 (msg:"TC01 b.rules"; content:"abc"; sid:1000003; rev:1;)

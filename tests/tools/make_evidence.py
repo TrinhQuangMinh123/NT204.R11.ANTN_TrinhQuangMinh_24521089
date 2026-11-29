@@ -50,7 +50,10 @@ THIN = "-" * 78
 # Tham số thêm của riêng một test case. T12 đo chính ngưỡng hết hạn, nên nó phải
 # hạ ngưỡng xuống 1 giây; chạy bằng mặc định 60 giây thì không flow nào rời bảng
 # và test case mất ý nghĩa. Giữ ở một chỗ để lệnh in ra khớp với README của nó.
-CASE_EXTRA_ARGS = {"T12_idle-timeout": "--set tcp.new=1"}
+CASE_EXTRA_ARGS = {
+    "T12_idle-timeout": "--set tcp.new=1",
+    "TC-01_rule-loading": "--set rules.disabled_files=$TC/off.rules --set rules.disabled_sids=1000002",
+}
 
 # Tệp không sinh lại được bằng `--pcap`: nó đến từ một lần bắt gói trực tiếp,
 # nên nhãn thời gian và cổng nguồn của lần chạy sau sẽ khác (xem README của E2E-01).
