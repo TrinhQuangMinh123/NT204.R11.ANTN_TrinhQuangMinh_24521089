@@ -14,7 +14,7 @@ def make_rule(**extra):
         src_addr=AddrSpec(0, 0), src_ports=PortSpec(0, 65535, "any"),
         direction="->",
         dst_addr=AddrSpec(0x0A140000, 16), dst_ports=PortSpec(80, 80, "single"),
-        options=(("content", '"GET\;"'), ("nocase", None), ("sid", "1000001")),
+        options=(("content", r'"GET\;"'), ("nocase", None), ("sid", "1000001")),
         sid=1000001,
     )
     base.update(extra)
@@ -57,7 +57,7 @@ def test_to_dict_missing_fields_are_null():
     for key in ("rev", "priority", "msg", "classtype", "flow", "flags", "dsize"):
         assert data[key] is None
     assert data["contents"] == []
-    assert data["options"][0] == ["content", '"GET\;"']
+    assert data["options"][0] == ["content", r'"GET\;"']
 
 
 def test_rule_is_frozen():
