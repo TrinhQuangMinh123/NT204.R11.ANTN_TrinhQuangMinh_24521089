@@ -8,6 +8,7 @@ Thông báo và trợ giúp viết bằng tiếng Anh cho đồng nhất với p
 in ra (usage/error) và với thông báo lỗi của hệ điều hành.
 """
 import argparse
+import ipaddress
 import json
 import os
 import signal
@@ -16,8 +17,9 @@ import sys
 from idps.alert.aggregate import Aggregator
 from idps.alert.filter import AlertFilter
 from idps.alert.manager import AlertManager
-from idps.alert.severity import SeverityPolicy
-from idps.alert.store import open_store
+from idps.alert.severity import LEVELS, SeverityPolicy
+from idps.alert.store import open_store, query, read_alerts
+from idps.alert.timefmt import parse_ts
 from idps.capture import SourceError
 from idps.capture.live import LiveSource
 from idps.capture.pcap import PcapSource
@@ -61,6 +63,9 @@ def build_parser() -> argparse.ArgumentParser:
     # Chế độ thứ tư (bài 4, ADR-41): đọc Detection Event từ tệp JSONL, không có packet nào.
     mode.add_argument("--alerts-from", metavar="FILE",
                       help="read Detection Event JSON Lines from FILE and run them through Alert")
+    # Chế độ thứ năm (bài 4, đề §2.3): chỉ đọc kho, không đọc packet.
+    mode.add_argument("--query-alerts", action="store_true",
+                      help="read the alert store, filter it and write matching alerts as JSON Lines")
     parser.add_argument(
         "--output", "-o",
         metavar="FILE",
@@ -103,7 +108,66 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="write one JSON line per logical rule line (status, reason, parsed rule)",
     )
+    # --- bài 4: tiêu chí truy vấn (8.1, 8.2, 8.5). `type=` để sai dạng ra exit 2 của argparse.
+    parser.add_argument("--from", dest="frm", metavar="TIME", type=_time_arg,
+                        help="first_seen >= TIME (ISO 8601; a date alone means 00:00 UTC)")
+    parser.add_argument("--to", metavar="TIME", type=_time_arg,
+                        help="first_seen <= TIME (ISO 8601)")
+    parser.add_argument("--severity", metavar="LEVEL", type=_severity_arg,
+                        help="one of: " + ", ".join(LEVELS))
+    parser.add_argument("--sid", metavar="SID", type=_sid_arg, help="rule SID (integer > 0)")
+    parser.add_argument("--src-ip", metavar="IP", type=_ipv4_arg, help="source IPv4 address")
+    parser.add_argument("--dst-ip", metavar="IP", type=_ipv4_arg, help="destination IPv4 address")
+    parser.add_argument("--query-output", metavar="FILE", default=None,
+                        help="write --query-alerts results here (default: stdout)")
     return parser
+
+
+def _bad(value):
+    return argparse.ArgumentTypeError(f"invalid value: {value!r}")
+
+
+def _time_arg(value):
+    moment = parse_ts(value)
+    if moment is None:
+        raise _bad(value)
+    return moment
+
+
+def _severity_arg(value):
+    if value not in LEVELS:
+        raise argparse.ArgumentTypeError(f"invalid value: {value!r} (expected one of: {', '.join(LEVELS)})")
+    return value
+
+
+def _sid_arg(value):
+    try:
+        number = int(value)
+    except ValueError:
+        raise _bad(value)
+    if number <= 0:
+        raise _bad(value)
+    return number
+
+
+def _ipv4_arg(value):
+    try:
+        ipaddress.IPv4Address(value)
+    except ValueError:
+        raise _bad(value)
+    return value
+
+
+def check_query_flags(args, parser):
+    """Tiêu chí dùng sai chỗ hoặc `from > to` là lỗi CÚ PHÁP -> exit 2 (8.6)."""
+    given = [flag for flag, value in (
+        ("--from", args.frm), ("--to", args.to), ("--severity", args.severity),
+        ("--sid", args.sid), ("--src-ip", args.src_ip), ("--dst-ip", args.dst_ip),
+        ("--query-output", args.query_output)) if value is not None]
+    if given and not args.query_alerts:
+        parser.error(f"{', '.join(given)} only apply to --query-alerts")
+    if args.frm is not None and args.to is not None and args.frm > args.to:
+        parser.error(f"--from {args.frm.isoformat()} is later than --to {args.to.isoformat()}")
 
 
 def build_chain(config, flow_sinks):
@@ -240,6 +304,26 @@ def run_alerts_from(args, config) -> int:
     return EXIT_OK
 
 
+def run_query(args, config) -> int:
+    """`--query-alerts`: kho -> lọc -> JSONL. Không dựng Runner, không in dòng thống kê."""
+    alerts, _ = read_alerts(config["alert.storage_path"], lambda message: alert_err(message + "\n"))
+    found = query(alerts, args.frm, args.to, args.severity, args.sid, args.src_ip, args.dst_ip)
+    try:
+        out = (open(args.query_output, "w", encoding="ascii", newline="\n")
+               if args.query_output else sys.stdout)
+    except OSError as exc:
+        return fail(f"cannot open output: {args.query_output}: {exc.strerror}")
+    try:
+        for alert in found:
+            out.write(json.dumps(alert, ensure_ascii=True, separators=(",", ":")) + "\n")
+    finally:
+        if out is sys.stdout:
+            out.flush()
+        else:
+            out.close()
+    return EXIT_OK
+
+
 def build_engine(args, report, tracker, extra_sinks=()):
     """Engine bài 3: chỉ mục từ rule valid + detections.jsonl + flow context của tracker.
 
@@ -363,6 +447,7 @@ def fail(message: str) -> int:
 def main(argv=None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    check_query_flags(args, parser)
 
     # Đăng ký trước khi mở tài nguyên nào. Cửa sổ còn hở: SIGTERM đến đúng lúc
     # đang dựng sink/nguồn thì KeyboardInterrupt lọt ra khỏi main() -> exit
@@ -379,6 +464,8 @@ def main(argv=None) -> int:
 
     if args.alerts_from is not None:
         return run_alerts_from(args, config)
+    if args.query_alerts:
+        return run_query(args, config)
 
     # Nạp rule xong HOÀN TOÀN trước packet đầu tiên và không đọc lại file khi chạy
     # (Requirement 1.6, 1.10). `rules.files` rỗng và không có --check-rules/--rule-report

@@ -180,3 +180,70 @@ def test_unwritable_store_in_packet_mode_exits_1_before_processing(work, pcap):
                         "--set", "alert.storage_path=nodir/a.jsonl")
     assert result.returncode == 1 and "nodir/a.jsonl" in result.stderr
     assert "processed=" not in result.stdout
+
+
+# --- 4.3 --query-alerts -------------------------------------------------------
+
+@pytest.fixture
+def filled(tmp_path):
+    """Kho 4 alert: sid/IP/giờ khác nhau, tạo bằng chính --alerts-from."""
+    write_events(tmp_path / "q.jsonl", [
+        event(1, sid=1000001, ts="2026-11-15T07:30:00Z", priority=1),
+        event(2, sid=1000002, ts="2026-11-15T08:00:00Z", priority=3, src_ip="10.0.0.9"),
+        event(3, sid=1000001, ts="2026-11-15T09:00:00Z", priority=1, dst_ip="10.0.0.7"),
+        event(4, sid=1000001, ts="2026-11-15T09:30:00Z", priority=2),
+    ])
+    assert run_from(tmp_path, "q.jsonl").returncode == 0
+    return tmp_path
+
+
+def ids(result):
+    return [json.loads(line)["alert_id"] for line in result.stdout.splitlines()]
+
+
+def test_query_period_and_sid(filled):
+    result = run(filled, "--query-alerts", "--from", "2026-11-15T08:00", "--to", "2026-11-15T09:00",
+                 "--sid", "1000001")
+    assert result.returncode == 0, result.stderr
+    assert ids(result) == ["A000003"]                       # hai biên đóng, A000002 sai sid
+
+
+def test_query_other_criteria(filled):
+    assert ids(run(filled, "--query-alerts", "--severity", "CRITICAL")) == ["A000001", "A000003"]
+    assert ids(run(filled, "--query-alerts", "--src-ip", "10.0.0.9")) == ["A000002"]
+    assert ids(run(filled, "--query-alerts", "--dst-ip", "10.0.0.7")) == ["A000003"]
+
+
+def test_query_no_match_is_empty_exit_0(filled):
+    result = run(filled, "--query-alerts", "--from", "2030-01-01")
+    assert result.returncode == 0 and result.stdout == ""
+
+
+def test_query_without_criteria_equals_store(filled):
+    result = run(filled, "--query-alerts", "--query-output", "out.jsonl")
+    assert result.returncode == 0 and result.stdout == ""
+    assert (filled / "out.jsonl").read_bytes() == (filled / "alerts.jsonl").read_bytes()
+    assert run(filled, "--query-alerts").stdout.encode() == (filled / "alerts.jsonl").read_bytes()
+
+
+@pytest.mark.parametrize("args, shown", [
+    (("--from", "x"), "'x'"),
+    (("--severity", "URGENT"), "'URGENT'"),
+    (("--sid", "0"), "'0'"),
+    (("--src-ip", "1.2.3"), "'1.2.3'"),
+    (("--from", "2026-11-16", "--to", "2026-11-15"), "--from"),
+])
+def test_bad_query_flags_exit_2(filled, args, shown):
+    result = run(filled, "--query-alerts", *args)
+    assert result.returncode == 2 and args[0] in result.stderr and shown in result.stderr
+    assert result.stdout == ""
+
+
+def test_criteria_with_other_mode_exit_2(filled):
+    result = run(filled, "--sid", "1", "--pcap", "x.pcap")
+    assert result.returncode == 2 and "--sid" in result.stderr
+
+
+def test_query_missing_store_is_empty_exit_0(tmp_path):
+    result = run(tmp_path, "--query-alerts")
+    assert result.returncode == 0 and result.stdout == ""
