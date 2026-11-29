@@ -1,0 +1,8 @@
+alert_config={"alert.aggregation_enabled":true,"alert.aggregation_window":60,"alert.brief_path":"","alert.default_severity":"MEDIUM","alert.enabled":true,"alert.min_severity":"LOW","alert.severity_map":{"1":"CRITICAL","2":"HIGH","3":"MEDIUM","4":"LOW"},"alert.storage_path":"TEST/BT4/TC-06_distinct-keys/alerts.jsonl","alert.storage_type":"jsonl","alert.suppress_dst_ips":[],"alert.suppress_sids":[],"alert.suppress_src_ips":[],"report.time_bucket":"hour","report.top_n":10}
+[A000001] MEDIUM sid=1000001 "ALERT TEST" 192.0.2.1:40000 -> 198.51.100.1:80 TCP/HTTP count=1
+[A000002] MEDIUM sid=1000001 "ALERT TEST" 192.0.2.1:40000 -> 198.51.100.2:80 TCP/HTTP count=1
+[A000003] MEDIUM sid=1000002 "ALERT TEST" 192.0.2.1:40000 -> 198.51.100.1:80 TCP/HTTP count=1
+[A000004] MEDIUM sid=1000003 "ALERT TEST" 192.0.2.1:40000 -> 198.51.100.1:80 TCP/HTTP count=1
+[A000005] MEDIUM sid=1000001 "ALERT TEST" 198.51.100.1:80 -> 192.0.2.1:40000 TCP/HTTP count=1
+alert_in=5 alert_rejected=0 alert_partial=0 alert_suppressed=0 alert_below_severity=0 alert_errors=0 alert_accepted=5 alerts_created=5 alerts_stored=5 alert_write_errors=0
+exit=0
