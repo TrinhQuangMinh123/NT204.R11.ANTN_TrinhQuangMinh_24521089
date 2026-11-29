@@ -116,3 +116,50 @@ def test_detect_is_independent():
         if any(is_under(name, prefix) for prefix in forbidden)
     ]
     assert bad == [], "idps/detect/ chỉ được phụ thuộc idps/core/"
+
+
+def test_alert_is_independent():
+    """Bài 4 (P17, D25): idps/alert/ chỉ phụ thuộc idps/core/ và thư viện chuẩn.
+
+    AlertManager chỉ nhận dict, nên không được import scapy, capture, decode,
+    process, detect hay output — đường vào từ engine/tệp do main.py nối.
+    """
+    forbidden = ("scapy", "idps.capture", "idps.decode", "idps.process",
+                 "idps.detect", "idps.output")
+    bad = [
+        f"{p.relative_to(ROOT)}: {name}"
+        for p in source_files()
+        if is_in(p, "alert")
+        for name in imported_modules(p)
+        if any(is_under(name, prefix) for prefix in forbidden)
+    ]
+    assert bad == [], "idps/alert/ chỉ được phụ thuộc idps/core/"
+
+
+def test_report_reads_only_the_store():
+    """Bài 4 (P17, D26): idps/report/ chỉ import thêm alert.{store,severity,timefmt}.
+
+    Danh sách trắng thay vì cấm: bất kỳ module idps nào ngoài tập này (manager,
+    aggregate, detect...) đều làm test đỏ. `idps` và `idps.alert` đứng một mình
+    là tên package cha mà `from idps.alert.store import x` sinh ra, không phải
+    phụ thuộc thật.
+    """
+    allowed = ("idps.report", "idps.core", "idps.alert.store",
+               "idps.alert.severity", "idps.alert.timefmt")
+    bad = [
+        f"{p.relative_to(ROOT)}: {name}"
+        for p in source_files()
+        if is_in(p, "report")
+        for name in imported_modules(p)
+        if (name == "idps" or name.startswith("idps.")) and name not in ("idps", "idps.alert")
+        and not any(is_under(name, prefix) for prefix in allowed)
+    ]
+    assert bad == [], "idps/report/ chỉ được import idps.alert.{store,severity,timefmt}"
+    scapy = [
+        f"{p.relative_to(ROOT)}: {name}"
+        for p in source_files()
+        if is_in(p, "report")
+        for name in imported_modules(p)
+        if is_under(name, "scapy")
+    ]
+    assert scapy == []
