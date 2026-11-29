@@ -7,7 +7,7 @@ Cách phân loại (Requirement 3.6): mỗi thành phần được kiểm riêng
 danh sách `invalid`, thứ ngoài phạm vi ghi vào `unsupported`, rồi duyệt tiếp để còn bắt
 lỗi khác. Cuối cùng có `invalid` -> invalid, không thì có `unsupported` -> unsupported.
 """
-from idps.detect.rule import AddrSpec, ParseOutcome, PortSpec, Rule
+from idps.detect.rule import AddrSpec, ContentSpec, ParseOutcome, PortSpec, Rule
 
 _MAX_DIGITS = 18          # số dài hơn thế coi là sai, tránh int() trên chuỗi khổng lồ
 
@@ -265,6 +265,128 @@ def _parse_classtype(raw):
     return raw
 
 
+# ---- content và modifier (Requirement 5.2, 5.4, 5.5, 5.10-5.14)
+
+_HEX_DIGITS = frozenset("0123456789abcdefABCDEF")
+_ABSOLUTE = ("offset", "depth")          # tính từ đầu payload
+_RELATIVE = ("distance", "within")       # tính từ cuối lần khớp trước
+_MODIFIERS = ("nocase",) + _ABSOLUTE + _RELATIVE
+
+
+def _decode_hex(segment):
+    """Nội dung giữa hai dấu `|` -> bytes: chỉ chữ số hex và khoảng trắng, số chữ số chẵn."""
+    digits = "".join(segment.split())
+    if not digits:
+        raise ValueError("đoạn hex rỗng")
+    bad = [c for c in digits if c not in _HEX_DIGITS]
+    if bad:
+        raise ValueError(f"đoạn hex |{segment}| có ký tự {_show(bad[0])} ngoài 0-9 A-F")
+    if len(digits) % 2:
+        raise ValueError(f"đoạn hex |{segment}| có số chữ số lẻ")
+    return bytes.fromhex(digits)
+
+
+def decode_content(inner):
+    """Chuỗi giữa hai nháy của `content` -> bytes (Requirement 5.10, 5.11).
+
+    `\\"` `\\;` `\\\\` là một byte; `\\` trước ký tự khác là lỗi; `|41 42|` là hex;
+    phần còn lại mã hoá UTF-8. Lỗi thì ném ValueError kèm lý do.
+    """
+    out = bytearray()
+    i = 0
+    while i < len(inner):
+        ch = inner[i]
+        if ch == "\\":
+            if i + 1 >= len(inner):
+                raise ValueError("dấu '\\' ở cuối chuỗi")
+            nxt = inner[i + 1]
+            if nxt not in '";\\':
+                raise ValueError(f"'\\{nxt}' không phải ký tự thoát hợp lệ")
+            out += nxt.encode("ascii")
+            i += 2
+        elif ch == "|":
+            close = inner.find("|", i + 1)
+            if close < 0:
+                raise ValueError("thiếu '|' đóng đoạn hex")
+            out += _decode_hex(inner[i + 1:close])
+            i = close + 1
+        elif ch == '"':
+            raise ValueError("nháy kép chưa được thoát bằng '\\'")
+        else:
+            try:
+                out += ch.encode("utf-8", "surrogateescape")   # byte lạ từ file giữ nguyên
+            except UnicodeEncodeError:
+                raise ValueError(f"ký tự {_show(ch)} không mã hoá được") from None
+            i += 1
+    return bytes(out)
+
+
+def _new_content(found, raw):
+    """Option `content` -> dict đang dựng; modifier sau đó ghi tiếp vào dict này.
+
+    `pattern` là None khi content hỏng hoặc phủ định: modifier theo sau vẫn có chỗ bám
+    nên không bị báo mồ côi oan (rule đã invalid/unsupported rồi).
+    """
+    cur = {"pattern": None, "seen": {}}
+    negated = raw is not None and raw.startswith("!")
+    inner = found.run(_unquote, raw[1:].lstrip() if negated else raw, "content")
+    if inner is None:
+        return cur
+    try:
+        pattern = decode_content(inner)
+    except ValueError as err:
+        found.invalid.append(f"content {_show(inner)}: {err}")
+        return cur
+    if not pattern:
+        found.invalid.append("content rỗng")
+    elif negated:
+        found.unsupported.append("content phủ định")
+    else:
+        cur["pattern"] = pattern
+    return cur
+
+
+def _signed_int(name, raw):
+    if raw is None:
+        raise _invalid(f"{name} thiếu giá trị")
+    digits = raw[1:] if raw[:1] in "+-" else raw
+    if not _is_uint(digits):
+        raise _invalid(f"{name} phải là số nguyên, nhận {_show(raw)}")
+    value = _to_int(digits, name)
+    return -value if raw[0] == "-" else value
+
+
+def _apply_modifier(cur, name, raw):
+    """Gắn một modifier vào content đứng ngay trước (Requirement 5.2, 5.5, 5.12, 5.13)."""
+    if cur is None:
+        raise _invalid(f"{name} đứng trước mọi content (option mồ côi)")
+    if name in cur["seen"]:
+        raise _invalid(f"{name} xuất hiện hai lần trong cùng một content")
+    if name == "nocase":
+        if raw:
+            raise _invalid(f"nocase không nhận giá trị, nhận {_show(raw)}")
+        value = True
+    else:
+        value = _signed_int(name, raw)
+    cur["seen"][name] = value
+    if (any(k in cur["seen"] for k in _ABSOLUTE)
+            and any(k in cur["seen"] for k in _RELATIVE)):
+        raise _invalid("trộn offset/depth với distance/within")
+    if name in ("depth", "within") and cur["pattern"] is not None \
+            and value < len(cur["pattern"]):
+        raise _invalid(f"{name} {value} < độ dài content {len(cur['pattern'])}")
+
+
+def _build_contents(contents):
+    return tuple(
+        ContentSpec(
+            pattern=c["pattern"], nocase=c["seen"].get("nocase", False),
+            offset=c["seen"].get("offset"), depth=c["seen"].get("depth"),
+            distance=c["seen"].get("distance"), within=c["seen"].get("within"),
+            relative="distance" in c["seen"] or "within" in c["seen"])
+        for c in contents if c["pattern"] is not None)
+
+
 # tên option -> hàm đọc giá trị; tên ngoài bảng này là keyword ngoài phạm vi (3.3)
 _HANDLERS = {
     "sid": _parse_sid,
@@ -281,7 +403,14 @@ def _read_options(found, options):
     """Duyệt option theo thứ tự rule, trả {tên: giá trị} của những option đọc được."""
     values = {}
     seen = set()
+    contents = []                  # dict content đang dựng, theo thứ tự rule
     for name, raw in options:
+        if name == "content":
+            contents.append(_new_content(found, raw))
+            continue
+        if name in _MODIFIERS:
+            found.run(_apply_modifier, contents[-1] if contents else None, name, raw)
+            continue
         handler = _HANDLERS.get(name)
         if handler is None:
             found.unsupported.append(f"keyword {_show(name)}")   # ghi rồi duyệt tiếp (3.3)
@@ -296,6 +425,7 @@ def _read_options(found, options):
             values[name] = value
     if "sid" not in seen:
         found.invalid.append("thiếu sid")
+    values["contents"] = _build_contents(contents)
     return values
 
 
@@ -345,4 +475,5 @@ def _parse(text, file, line):
         src_addr=src_addr, src_ports=src_ports, direction=direction,
         dst_addr=dst_addr, dst_ports=dst_ports, options=tuple(options),
         sid=values["sid"], rev=values.get("rev"), priority=values.get("priority"),
-        msg=values.get("msg"), classtype=values.get("classtype")))
+        msg=values.get("msg"), classtype=values.get("classtype"),
+        contents=values["contents"]))

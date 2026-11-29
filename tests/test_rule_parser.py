@@ -171,3 +171,95 @@ def test_identification_invalid(options, word):
 def test_option_names_in_reason_are_ascii_safe():
     out = opts("sid:1; bad\x00name:1;")
     assert out.status == "unsupported" and out.reason.isascii() and "\x00" not in out.reason
+
+
+# ---------------------------------------------------------------- 2.3 content
+
+def content(options):
+    return opts(options + " sid:1;")
+
+
+def test_decode_content_hex_and_escapes():
+    from idps.detect.parser import decode_content
+    assert decode_content("|0D 0A|") == b"\r\n"
+    assert decode_content(r"a\;b") == b"a;b"
+    assert decode_content(r'say \"hi\" \\') == b'say "hi" \\'
+    assert decode_content("GET |20|/") == b"GET  /"
+    assert decode_content("|41 42|C|4344|") == b"ABCCD"
+    assert decode_content("|4a4B|") == b"JK"
+    assert decode_content("é") == "é".encode()
+    assert decode_content("") == b""
+
+
+def test_content_in_rule_is_decoded():
+    rule = content(r'content:"|0D 0A|"; content:"a\;b";').rule
+    assert [c.pattern for c in rule.contents] == [b"\r\n", b"a;b"]
+    assert isinstance(rule.contents, tuple)
+
+
+def test_modifiers_attach_to_preceding_content():
+    rule = content('content:"GET"; nocase; offset:1; depth:10; content:"../"; distance:-2; within:5;').rule
+    first, second = rule.contents
+    assert (first.nocase, first.offset, first.depth, first.relative) == (True, 1, 10, False)
+    assert (first.distance, first.within) == (None, None)
+    assert (second.nocase, second.distance, second.within, second.relative) == (False, -2, 5, True)
+    assert (second.offset, second.depth) == (None, None)
+    assert [n for n, _ in rule.options] == ["content", "nocase", "offset", "depth", "content",
+                                            "distance", "within", "sid"]
+    assert ("nocase", None) in rule.options
+
+
+def test_rule_without_content_has_empty_tuple():
+    assert content("").rule.contents == ()
+
+
+@pytest.mark.parametrize("options, word", [
+    ('content:"|4|";', "|4|"),                     # số chữ số lẻ
+    ('content:"|ZZ|";', "ZZ"),
+    ('content:"|41";', "'|' đóng"),
+    ('content:"||";', "rỗng"),
+    ('nocase; content:"a";', "nocase"),            # modifier trước content
+    ('offset:1; content:"a";', "offset"),
+    ('content:"a"; offset:1; distance:1;', "trộn offset/depth với distance/within"),
+    ('content:"abc"; within:5; offset:0;', "trộn"),
+    ('content:"";', "rỗng"),
+    ('content:abc;', "nháy kép"),
+    ('content;', "nháy kép"),
+    ('content:"a" "b";', "nháy kép chưa"),
+    (r'content:"a\qb";', r"\q"),
+    ('content:"abc"; depth:2;', "depth 2 < độ dài content 3"),
+    ('content:"abc"; content:"x"; within:0;', "within 0"),
+    ('content:"a"; offset:x;', "'x'"),
+    ('content:"a"; depth;', "depth"),
+    ('content:"a"; nocase; nocase;', "hai lần"),
+    ('content:"a"; offset:1; offset:2;', "hai lần"),
+    ('content:"a"; nocase:1;', "nocase"),
+])
+def test_content_invalid(options, word):
+    out = content(options)
+    assert out.status == "invalid" and word in out.reason, out.reason
+
+
+def test_depth_error_names_both_numbers():
+    reason = content('content:"abc"; depth:2;').reason
+    assert "2" in reason and "3" in reason
+
+
+def test_negated_content_is_unsupported_and_modifiers_do_not_orphan():
+    out = content('content:!"x"; nocase;')
+    assert out.status == "unsupported" and out.reason == "content phủ định"
+
+
+def test_negated_content_with_bad_syntax_is_invalid():
+    assert content('content:!x;').status == "invalid"
+    assert content('content:!"|4|";').status == "invalid"
+
+
+def test_hex_pattern_length_counts_bytes_for_depth():
+    assert content('content:"|41 42 43|"; depth:3;').status == "valid"
+    assert content('content:"|41 42 43|"; depth:2;').status == "invalid"
+
+
+def test_content_raw_bytes_survive_surrogateescape():
+    text = b'alert tcp any any -> any 80 (content:"\xff\xfe"; sid:1;)'.decode("utf-8", "surrogateescape")
+    assert parse(text).rule.contents[0].pattern == b"\xff\xfe"
