@@ -1,0 +1,15 @@
+rule warning: TEST/BT3/TC-03_unsupported-keyword/local.rules:1: unsupported: keyword 'pcre'
+rule warning: TEST/BT3/TC-03_unsupported-keyword/local.rules:2: unsupported: keyword 'byte_test'
+rule warning: TEST/BT3/TC-03_unsupported-keyword/local.rules:3: unsupported: action 'drop'
+rule warning: TEST/BT3/TC-03_unsupported-keyword/local.rules:4: unsupported: protocol 'icmp'
+rule warning: TEST/BT3/TC-03_unsupported-keyword/local.rules:5: unsupported: địa chỉ '$HOME_NET': biến
+rule warning: TEST/BT3/TC-03_unsupported-keyword/local.rules:6: unsupported: port '[80,443]': danh sách
+rule warning: TEST/BT3/TC-03_unsupported-keyword/local.rules:7: unsupported: địa chỉ '!10.0.0.1': phủ định
+rule warning: TEST/BT3/TC-03_unsupported-keyword/local.rules:8: unsupported: địa chỉ '2001:db8::1': IPv6
+rule warning: TEST/BT3/TC-03_unsupported-keyword/local.rules:9: unsupported: flow tham số 'from_client'
+rule warning: TEST/BT3/TC-03_unsupported-keyword/local.rules:10: unsupported: content phủ định
+rule warning: TEST/BT3/TC-03_unsupported-keyword/local.rules:11: unsupported: flags phủ định
+rule warning: TEST/BT3/TC-03_unsupported-keyword/local.rules:12: invalid: thiếu sid
+rules_config={"disabled_files":[],"disabled_sids":[],"files":["TEST/BT3/TC-03_unsupported-keyword/local.rules"]}
+rules_valid=1 rules_invalid=1 rules_unsupported=11 rules_disabled=0 rules_duplicate=0
+exit=0

@@ -1,0 +1,60 @@
+==============================================================================
+TEST CASE : TC-03_unsupported-keyword
+BÀI TẬP   : BT3
+THƯ MỤC   : TEST/BT3/TC-03_unsupported-keyword
+==============================================================================
+
+[1] LỆNH CHẠY LẠI
+------------------------------------------------------------------------------
+export HOST_UID=$(id -u) HOST_GID=$(id -g)
+TC=TEST/BT3/TC-03_unsupported-keyword
+docker compose run --rm -T idps-offline sh -c "python main.py --check-rules --set rules.files=$TC/local.rules 2>&1" > /tmp/raw.log 2>&1; code=$?
+grep -v '^ *Container ' /tmp/raw.log > $TC/run.log; echo "exit=$code" >> $TC/run.log
+
+[2] ĐẦU VÀO
+------------------------------------------------------------------------------
+local.rules — 1062 byte  (md5 91953de7c3c06e867fd27a97dddf5205)
+alert tcp any any -> any 80 (msg:"L1 pcre"; pcre:"/abc/"; sid:1000001;)
+alert tcp any any -> any 80 (msg:"L2 byte_test"; byte_test:1,>,5,0; sid:1000002;)
+drop tcp any any -> any 80 (msg:"L3 action drop"; content:"x"; sid:1000003;)
+alert icmp any any -> any any (msg:"L4 protocol icmp"; sid:1000004;)
+alert tcp $HOME_NET any -> any 80 (msg:"L5 bien HOME_NET"; content:"x"; sid:1000005;)
+alert tcp any any -> any [80,443] (msg:"L6 danh sach port"; content:"x"; sid:1000006;)
+alert tcp !10.0.0.1 any -> any 80 (msg:"L7 phu dinh dia chi"; content:"x"; sid:1000007;)
+alert tcp 2001:db8::1 any -> any 80 (msg:"L8 dia chi IPv6"; content:"x"; sid:1000008;)
+alert tcp any any -> any 80 (msg:"L9 flow from_client"; flow:from_client; sid:1000009;)
+alert tcp any any -> any 80 (msg:"L10 content phu dinh"; content:!"x"; sid:1000010;)
+alert tcp any any -> any 80 (msg:"L11 flags phu dinh"; flags:!S; sid:1000011;)
+alert tcp any any -> any 80 (msg:"L12 pcre va thieu sid"; pcre:"/abc/";)
+alert tcp any any -> any 80 (msg:"L13 rule hop le"; content:"GET"; sid:1000013; rev:1;)
+
+
+[3] CHƯƠNG TRÌNH IN RA (run.log, nguyên văn)
+------------------------------------------------------------------------------
+rule warning: TEST/BT3/TC-03_unsupported-keyword/local.rules:1: unsupported: keyword 'pcre'
+rule warning: TEST/BT3/TC-03_unsupported-keyword/local.rules:2: unsupported: keyword 'byte_test'
+rule warning: TEST/BT3/TC-03_unsupported-keyword/local.rules:3: unsupported: action 'drop'
+rule warning: TEST/BT3/TC-03_unsupported-keyword/local.rules:4: unsupported: protocol 'icmp'
+rule warning: TEST/BT3/TC-03_unsupported-keyword/local.rules:5: unsupported: địa chỉ '$HOME_NET': biến
+rule warning: TEST/BT3/TC-03_unsupported-keyword/local.rules:6: unsupported: port '[80,443]': danh sách
+rule warning: TEST/BT3/TC-03_unsupported-keyword/local.rules:7: unsupported: địa chỉ '!10.0.0.1': phủ định
+rule warning: TEST/BT3/TC-03_unsupported-keyword/local.rules:8: unsupported: địa chỉ '2001:db8::1': IPv6
+rule warning: TEST/BT3/TC-03_unsupported-keyword/local.rules:9: unsupported: flow tham số 'from_client'
+rule warning: TEST/BT3/TC-03_unsupported-keyword/local.rules:10: unsupported: content phủ định
+rule warning: TEST/BT3/TC-03_unsupported-keyword/local.rules:11: unsupported: flags phủ định
+rule warning: TEST/BT3/TC-03_unsupported-keyword/local.rules:12: invalid: thiếu sid
+rules_config={"disabled_files":[],"disabled_sids":[],"files":["TEST/BT3/TC-03_unsupported-keyword/local.rules"]}
+rules_valid=1 rules_invalid=1 rules_unsupported=11 rules_disabled=0 rules_duplicate=0
+exit=0
+
+[4] GHI CHÚ
+------------------------------------------------------------------------------
+Bản gốc một-dòng-một-bản-ghi nằm trong các tệp .jsonl cùng thư mục; mục
+KẾT QUẢ ở trên là chính các tệp đó in nhiều dòng, không sửa giá trị nào.
+Kịch bản, yêu cầu được kiểm chứng và điều kiện dừng: README.md cùng thư mục.
+Test case nhiều ca thì mục LỆNH CHẠY LẠI xếp theo tên tệp; thứ tự của lần chạy
+gốc đọc trong run.log.
+Tệp này do script ghép lại từ các tệp đã commit, nên sinh lại luôn ra kết quả
+giống từng byte:
+    python3 tests/tools/make_evidence.py TEST/BT3/TC-03_unsupported-keyword
+    python3 tests/tools/make_evidence.py --check TEST/BT3/TC-03_unsupported-keyword
