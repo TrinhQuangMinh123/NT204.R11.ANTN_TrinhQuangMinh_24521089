@@ -52,7 +52,15 @@ _COUNTS = {
 _POLICY_VALUES = ("mark", "skip")
 
 # Top-level keys là object lồng; khoá con của chúng thành khoá dạng chấm.
-_NESTED_GROUPS = ("tcp", "udp")
+_NESTED_GROUPS = ("tcp", "udp", "rules")
+
+# Nhóm `rules.*` của bài 3 (ADR-31): khoá -> (kiểu phần tử, mô tả mong đợi).
+# Mặc định đều là danh sách rỗng; `rules.files` rỗng nghĩa là không dựng engine.
+_RULES_LISTS = {
+    "rules.files": ("str", "list of non-empty strings"),
+    "rules.disabled_files": ("str", "list of non-empty strings"),
+    "rules.disabled_sids": ("int", "list of integers > 0"),
+}
 
 
 def _build_params():
@@ -78,6 +86,8 @@ def _build_params():
         "values": _POLICY_VALUES,
         "expected": "one of: " + ", ".join(_POLICY_VALUES),
     }
+    for key, (item, expected) in _RULES_LISTS.items():
+        params[key] = {"default": [], "kind": "list", "item": item, "expected": expected}
     return params
 
 
@@ -94,6 +104,8 @@ def _validate(key, raw):
     spec = _PARAMS[key]
     kind = spec["kind"]
     try:
+        if kind == "list":
+            return _validate_list(spec, raw)
         if kind == "enum":
             if not isinstance(raw, str) or raw not in spec["values"]:
                 raise ValueError
@@ -126,6 +138,35 @@ def _validate(key, raw):
         raise ConfigError(
             f"invalid value for {key}: {raw!r} (expected {spec['expected']})"
         )
+
+
+def _validate_list(spec, raw):
+    """Danh sách cho `rules.*`: JSON đưa list, `--set` đưa chuỗi tách bằng dấu phẩy.
+
+    Chuỗi rỗng -> []. Mỗi phần tử được cắt khoảng trắng; kiểu `str` không cho phần
+    tử rỗng, kiểu `int` chỉ nhận số nguyên > 0 (sid). Sai chỗ nào -> ValueError,
+    `_validate` đổi thành ConfigError nêu khoá + cả giá trị nhận được.
+    """
+    if isinstance(raw, str):
+        items = [part.strip() for part in raw.split(",")] if raw.strip() else []
+    elif isinstance(raw, list):
+        items = raw
+    else:
+        raise ValueError
+    result = []
+    for item in items:
+        if spec["item"] == "str":
+            if not isinstance(item, str) or not item.strip():
+                raise ValueError
+            result.append(item.strip())
+        else:
+            if isinstance(item, bool):          # bool là con của int, loại trước
+                raise ValueError
+            value = int(item) if isinstance(item, str) else item
+            if not isinstance(value, int) or value <= 0:
+                raise ValueError
+            result.append(value)
+    return result
 
 
 def _flatten_file(data):
@@ -178,7 +219,9 @@ class Config:
         lỗi — design §5.5). `overrides` là chuỗi (khoá_chấm, giá_trị_chuỗi) đã
         tách sẵn từ `--set` ở main.py (việc tách KEY=VALUE thuộc argparse -> exit 2).
         """
-        values = {key: spec["default"] for key, spec in _PARAMS.items()}
+        # copy: mặc định dạng list không được dùng chung giữa các Config
+        values = {key: (list(spec["default"]) if spec["kind"] == "list" else spec["default"])
+                  for key, spec in _PARAMS.items()}
         if path is not None:
             for key, raw in _flatten_file(cls._read_file(path)).items():
                 values[key] = _validate(key, raw)
@@ -216,5 +259,8 @@ class Config:
         sánh được giữa hai lần chạy (run.log của T12 phải nói được vì sao flow
         hết hạn). separators gọn cho khớp lối JSON của cả dự án.
         """
-        body = json.dumps(self.values, sort_keys=True, separators=(",", ":"))
+        # Bỏ nhóm `rules` (ADR-31): dòng `config=` của bài 1-2 giữ nguyên từng
+        # byte; bộ rule được in riêng ở dòng `rules_config=` của main.py.
+        shown = {k: v for k, v in self.values.items() if not k.startswith("rules.")}
+        body = json.dumps(shown, sort_keys=True, separators=(",", ":"))
         return f"config={body}"

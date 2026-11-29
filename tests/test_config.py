@@ -22,6 +22,9 @@ DEFAULTS = {
     "missing_data_policy": "mark",
 }
 
+# Nhóm rules.* của bài 3: mặc định rỗng, không nằm trong dòng `config=` (ADR-31).
+RULES_DEFAULTS = {"rules.files": [], "rules.disabled_files": [], "rules.disabled_sids": []}
+
 
 def write(tmp_path, obj):
     path = tmp_path / "cfg.json"
@@ -33,13 +36,13 @@ def write(tmp_path, obj):
 
 def test_defaults_without_file():
     cfg = Config.load()
-    assert cfg.values == DEFAULTS
+    assert cfg.values == {**DEFAULTS, **RULES_DEFAULTS}
 
 
 def test_default_file_roundtrips_to_defaults():
     """idps-config.json trong repo đúng giá trị mặc định (_comment bị bỏ qua)."""
     cfg = Config.load(str(ROOT / "idps-config.json"))
-    assert cfg.values == DEFAULTS
+    assert cfg.values == {**DEFAULTS, **RULES_DEFAULTS}
 
 
 def test_file_merges_with_defaults(tmp_path):
@@ -173,3 +176,50 @@ def test_line_is_one_sorted_dotted_line():
     assert list(body) == sorted(body)         # sort_keys=True
     assert body["tcp.new"] == 5
     assert set(body) == set(DEFAULTS)         # đủ mọi tham số, không thừa thiếu
+
+
+# --- nhóm rules.* (bài 3, ADR-31) -------------------------------------------
+
+def test_rules_defaults_are_empty_lists_not_shared():
+    a, b = Config.load(), Config.load()
+    assert a["rules.files"] == [] and a["rules.disabled_sids"] == []
+    a["rules.files"].append("x")
+    assert b["rules.files"] == []
+
+
+def test_rules_set_splits_on_comma():
+    cfg = Config.load(None, [
+        ("rules.files", "a.rules, b.rules"),
+        ("rules.disabled_files", "b.rules"),
+        ("rules.disabled_sids", "1000001,1000005"),
+    ])
+    assert cfg["rules.files"] == ["a.rules", "b.rules"]
+    assert cfg["rules.disabled_files"] == ["b.rules"]
+    assert cfg["rules.disabled_sids"] == [1000001, 1000005]
+    assert Config.load(None, [("rules.files", "")])["rules.files"] == []
+
+
+def test_rules_from_json_file(tmp_path):
+    cfg = Config.load(write(tmp_path, {"rules": {"files": ["a.rules"], "disabled_sids": [7]}}))
+    assert cfg["rules.files"] == ["a.rules"] and cfg["rules.disabled_sids"] == [7]
+
+
+@pytest.mark.parametrize("raw", ["abc", "0", "-3", "1,abc", "1.5"])
+def test_rules_disabled_sids_bad_value_names_key_and_value(raw):
+    with pytest.raises(ConfigError) as exc:
+        Config.load(None, [("rules.disabled_sids", raw)])
+    assert "rules.disabled_sids" in str(exc.value) and repr(raw) in str(exc.value)
+
+
+def test_rules_bad_types_in_file(tmp_path):
+    for obj in ({"rules": {"disabled_sids": [True]}}, {"rules": {"disabled_sids": 5}},
+                {"rules": {"files": [""]}}, {"rules": {"files": [1]}},
+                {"rules": "x"}, {"rules": {"nope": []}}):
+        with pytest.raises(ConfigError):
+            Config.load(write(tmp_path, obj))
+
+
+def test_line_omits_rules_group():
+    cfg = Config.load(None, [("rules.files", "a.rules")])
+    assert "rules" not in cfg.line()
+    assert cfg.line() == Config.load().line()
