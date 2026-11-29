@@ -308,3 +308,270 @@ def test_pathological_with_within_is_fast():
     start = time.perf_counter()
     assert hits(body, b"a" * 4096) is None
     assert time.perf_counter() - start < 1.0
+
+
+# ---- 5.5 property tests (seed cố định, 500 vòng; design §Testing Strategy)
+
+import copy
+import ipaddress
+import random
+
+from idps.detect.matcher import header_matches
+
+ROUNDS = 500
+IP_POOL = ["10.0.0.0", "10.0.0.1", "10.0.0.255", "10.0.1.0", "10.0.1.7", "10.1.0.0",
+           "192.168.1.0", "192.168.1.255", "192.168.2.0", "0.0.0.0", "255.255.255.255"]
+PORT_POOL = [0, 1, 79, 80, 81, 99, 100, 150, 200, 201, 443, 65535]
+
+
+def random_addr(rng):
+    if rng.random() < 0.3:
+        return "any"
+    return f"{rng.choice(IP_POOL)}/{rng.choice([0, 8, 16, 24, 28, 32])}"
+
+
+def random_ports(rng):
+    kind = rng.choice(["any", "single", "range"])
+    if kind == "any":
+        return "any"
+    if kind == "single":
+        return str(rng.choice(PORT_POOL))
+    low = rng.choice(PORT_POOL)
+    return f"{low}:{rng.choice([p for p in PORT_POOL if p >= low])}"
+
+
+def random_header(rng):
+    proto = rng.choice(["tcp", "udp", "ip"])
+    return (proto, random_addr(rng), random_ports(rng), rng.choice(["->", "<>"]),
+            random_addr(rng), random_ports(rng))
+
+
+def header_text(h):
+    return f"alert {h[0]} {h[1]} {h[2]} {h[3]} {h[4]} {h[5]}"
+
+
+def ref_addr(text, ip):
+    return text == "any" or ipaddress.IPv4Address(ip) in ipaddress.ip_network(text, strict=False)
+
+
+def ref_ports(text, port):
+    if text == "any":
+        return True
+    low, _, high = text.partition(":")
+    return port in range(int(low), int(high or low) + 1)
+
+
+def ref_header(h, proto, src, dst, sp, dp):
+    """Vị từ tham chiếu bằng phép thuộc tập (Property 11)."""
+    if h[0] != "ip" and h[0] != proto:
+        return False
+    def way(a, b, x, y):
+        return ref_addr(h[1], a) and ref_addr(h[4], b) and (
+            h[0] == "ip" or (ref_ports(h[2], x) and ref_ports(h[5], y)))
+    return way(src, dst, sp, dp) or (h[3] == "<>" and way(dst, src, dp, sp))
+
+
+def random_pair(rng):
+    proto = rng.choice(["TCP", "UDP"])
+    h = random_header(rng)
+    src, dst = rng.choice(IP_POOL), rng.choice(IP_POOL)
+    sp, dp = rng.choice(PORT_POOL), rng.choice(PORT_POOL)
+    return h, proto, src, dst, sp, dp
+
+
+def test_property_11_header_equals_set_semantics():
+    rng = random.Random(11)
+    seen = set()
+    for _ in range(ROUNDS):
+        h, proto, src, dst, sp, dp = random_pair(rng)
+        rule = mk(header_text(h) + " (sid:1;)")
+        got = header_matches(rule, view(proto, src, dst, sp, dp))
+        assert got == ref_header(h, proto.lower(), src, dst, sp, dp), (h, proto, src, dst, sp, dp)
+        seen.add(got)
+    assert seen == {True, False}                       # cả hai nhánh đều được thử
+
+
+class ProbeView:
+    """View mà trường ngoài header bị truy cập là lỗi: chứng minh bước sau header không chạy."""
+    def __init__(self, real):
+        self.__dict__.update(proto=real.proto, network_proto=real.network_proto, src_ip=real.src_ip,
+                             dst_ip=real.dst_ip, src_port=real.src_port, dst_port=real.dst_port)
+
+    def __getattr__(self, name):
+        raise AssertionError(f"đọc {name} sau khi header đã hỏng")
+
+
+def test_property_12_header_is_checked_first():
+    rng = random.Random(12)
+    rejected = 0
+    for _ in range(ROUNDS):
+        h, proto, src, dst, sp, dp = random_pair(rng)
+        rule = mk(header_text(h) + ' (flow:established; flags:S; dsize:>0; content:"x"; sid:1;)')
+        v = view(proto, src, dst, sp, dp, payload=b"x")
+        if header_matches(rule, v):
+            continue
+        counters = {}
+        assert match(rule, ProbeView(v), counters) is None
+        assert counters == {"header_rejects": 1}       # không có content_checks
+        rejected += 1
+    assert rejected > 100
+
+
+CORRUPT_VALUES = [None, 5, -1, 1.5, True, "x", "", [], {}, ["SYN", 3]]
+RULES_13 = [
+    "alert tcp any any -> any any (sid:1;)",
+    'alert tcp any any -> any any (content:"GET"; content:"/"; distance:0; sid:2;)',
+    "alert tcp any any -> any any (flow:to_server,established; flags:+A; dsize:>0; sid:3;)",
+    "alert udp any any -> any any (flow:not_established; dsize:<10; sid:4;)",
+    "alert ip any any <> any any (flags:S,CE; sid:5;)",
+]
+HEADER_ONLY = RULES_13[0]
+
+
+def healthy_event(rng):
+    payload = rng.choice([b"", b"GET /x", b"hello"])
+    layer = {"payload_len": len(payload), "payload_b64": base64.b64encode(payload).decode()}
+    event = {"schema_version": 2, "network_proto": "IPv4", "src_ip": "10.0.0.1",
+             "dst_ip": "10.0.0.2", "src_port": 1234, "preprocess": {"status": "ok"}}
+    if rng.random() < 0.5:
+        return dict(event, transport_proto="TCP", dst_port=80,
+                    tcp=dict(layer, flags=["PSH", "ACK"]), udp=None)
+    return dict(event, transport_proto="UDP", dst_port=53, tcp=None, udp=layer)
+
+
+def corrupt(event, rng, only_unused):
+    """Xoá khoá hoặc đổi kiểu một khoá; `only_unused` = chỉ đụng khoá mà rule chỉ-header không đọc."""
+    event = copy.deepcopy(event)
+    layer = event["tcp"] or event["udp"]
+    targets = [(layer, "payload_b64"), (layer, "payload_len"), (event, "preprocess")]
+    if event["tcp"]:
+        targets.append((layer, "flags"))
+    if not only_unused:
+        targets += [(event, k) for k in ("src_ip", "dst_ip", "src_port", "dst_port", "network_proto",
+                                         "transport_proto", "tcp", "udp")]
+    holder, key = rng.choice(targets)
+    action = rng.choice(["delete", "retype", "base64"])
+    if action == "delete":
+        holder.pop(key, None)
+    elif action == "base64" and key == "payload_b64":
+        holder[key] = "!!not base64!!"
+    else:
+        holder[key] = rng.choice(CORRUPT_VALUES)
+    if key == "preprocess" and rng.random() < 0.5:
+        holder[key] = {"status": "invalid"}
+    return event
+
+
+def random_ctx(rng):
+    if rng.random() < 0.2:
+        return None
+    ctx = {"flow_id": rng.choice([1, None]), "direction": rng.choice(["forward", "backward", None, 3]),
+           "state": rng.choice(["ESTABLISHED", "HANDSHAKE", "CLOSED", None, ["x"], 7]),
+           "forward_packet_count": rng.choice([0, 1, 2, None, "1", 1.5]),
+           "backward_packet_count": rng.choice([0, 1, 2, None, "1", True])}
+    for key in list(ctx):
+        if rng.random() < 0.15:
+            del ctx[key]
+    return ctx
+
+
+def test_property_13_matching_never_raises_on_broken_events():
+    rng = random.Random(13)
+    rules = [mk(text) for text in RULES_13]
+    header_only = mk(HEADER_ONLY)
+    for _ in range(ROUNDS):
+        base = healthy_event(rng)
+        ctx = random_ctx(rng)
+        v = make_view(corrupt(base, rng, only_unused=False), ctx)
+        if v is not None:
+            for rule in rules:
+                result = match(rule, v, {})
+                assert result is None or isinstance(result.contents, tuple)
+        # rule chỉ-header không cần trường nào bị hỏng -> kết quả như event lành
+        sub = corrupt(base, rng, only_unused=True)
+        healthy_result = match(header_only, make_view(base, ctx), {})
+        assert (match(header_only, make_view(sub, ctx), {}) is None) == (healthy_result is None)
+
+
+def ref_flow(direction, state, proto, ctx):
+    """Bảng ánh xạ Requirement 8 viết lại độc lập (Property 14)."""
+    if ctx is None:
+        return False
+    if direction and ctx.get("direction") != {"to_server": "forward", "to_client": "backward"}[direction]:
+        return False
+    if state is None:
+        return True
+    if proto == "TCP":
+        if state == "established":
+            return ctx.get("state") in ("ESTABLISHED", "CLOSING")
+        return ctx.get("state") in ("HANDSHAKE", "CLOSED", "RESET")
+    fwd, back = ctx.get("forward_packet_count"), ctx.get("backward_packet_count")
+    if fwd is None or back is None:
+        return False
+    return (fwd > 0 and back > 0) == (state == "established")
+
+
+def test_property_14_flow_follows_mapping_table():
+    rng = random.Random(14)
+    for _ in range(ROUNDS):
+        direction = rng.choice([None, "to_server", "to_client"])
+        state = rng.choice([None, "established", "not_established"])
+        params = ",".join(p for p in (direction, state) if p)
+        proto = rng.choice(["TCP", "UDP"])
+        ctx = None if rng.random() < 0.1 else {
+            "flow_id": 1, "direction": rng.choice(["forward", "backward"]),
+            "state": rng.choice(["HANDSHAKE", "ESTABLISHED", "CLOSING", "CLOSED", "RESET"]),
+            "forward_packet_count": rng.choice([0, 1, 5, None]),
+            "backward_packet_count": rng.choice([0, 1, 5, None])}
+        if not params:
+            rule = mk(f"alert {proto.lower()} any any -> any any (sid:1;)")
+            assert match(rule, view(proto, flow=ctx), {}) is not None   # không có flow: bỏ qua ctx
+            continue
+        rule = mk(f"alert {proto.lower()} any any -> any any (flow:{params}; sid:1;)")
+        want = ref_flow(direction, state, proto, ctx)
+        for flags in (("ACK",), ("SYN",), ()):         # đổi cờ/port không đổi kết quả
+            for sp, dp in ((1, 2), (50000, 80)):
+                got = match(rule, view(proto, sp=sp, dp=dp, flags=flags, flow=ctx), {}) is not None
+                assert got == want, (params, proto, ctx)
+
+
+BITS = {"FIN": 1, "SYN": 2, "RST": 4, "PSH": 8, "ACK": 16, "URG": 32, "ECE": 64, "CWR": 128}
+LETTER_BIT = {"F": 1, "S": 2, "R": 4, "P": 8, "A": 16, "U": 32, "E": 64, "C": 128}
+
+
+def tcp_event(flag_names, payload_len):
+    return make_view({"schema_version": 2, "network_proto": "IPv4", "transport_proto": "TCP",
+                      "src_ip": "10.0.0.1", "dst_ip": "10.0.0.2", "src_port": 1, "dst_port": 2,
+                      "tcp": {"flags": flag_names, "payload_len": payload_len}}, None)
+
+
+def test_property_16_flags_and_dsize_follow_formula():
+    rng = random.Random(16)
+    for _ in range(ROUNDS):
+        names = [n for n in BITS if rng.random() < 0.4]
+        event_bits = sum(BITS[n] for n in names)
+        mode = rng.choice(["", "+", "*", "zero"])
+        letters = "0" if mode == "zero" else "".join(rng.sample("FSRPAUCE", rng.randint(1, 4)))
+        mask = "" if mode in ("zero", "+", "*") else "".join(rng.sample("FSRPAUCE", rng.randint(0, 3)))
+        spec = ("" if mode == "zero" else mode) + letters + ("," + mask if mask else "")
+        want_bits = 0 if mode == "zero" else sum(LETTER_BIT[c] for c in letters)
+        mask_bits = sum(LETTER_BIT[c] for c in mask)
+        if rng.random() < 0.5:        # ép event = đúng cờ rule + vài cờ bị mặt nạ, để nhánh mặt nạ thật sự bị thử
+            event_bits = want_bits | (mask_bits & rng.getrandbits(8))
+            names = [n for n, bit in BITS.items() if event_bits & bit]
+        if mode == "+":
+            want = event_bits & want_bits == want_bits
+        elif mode == "*":
+            want = event_bits & want_bits != 0
+        else:
+            want = event_bits & ~mask_bits == want_bits
+        rule = mk(f"alert tcp any any -> any any (flags:{spec}; sid:1;)")
+        assert (match(rule, tcp_event(names, 0), {}) is not None) == want, (spec, names)
+
+        n = rng.choice([0, 1, 9, 10, 11, 19, 20, 21, 1460, 65535, rng.randint(0, 65535)])
+        a, b = sorted((rng.choice([0, 9, 10, 20, 100, 65535]), rng.choice([0, 10, 20, 100, 65535])))
+        op = rng.choice(["eq", "lt", "gt", "range"])
+        text, want = {"eq": (f"{a}", n == a), "lt": (f"<{a}", n < a), "gt": (f">{a}", n > a),
+                      "range": (f"{a}<>{b}", a <= n <= b)}[op]
+        rule = mk(f"alert tcp any any -> any any (dsize:{text}; sid:1;)")
+        assert (match(rule, tcp_event(["ACK"], n), {}) is not None) == want, (text, n)
