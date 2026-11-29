@@ -1,0 +1,11 @@
+rules_config={"disabled_files":[],"disabled_sids":[],"files":["TEST/BT4/TC-01_live-pipeline/local.rules"]}
+rules_valid=2 rules_invalid=0 rules_unsupported=0 rules_disabled=0 rules_duplicate=0
+alert_config={"alert.aggregation_enabled":true,"alert.aggregation_window":60,"alert.brief_path":"","alert.default_severity":"MEDIUM","alert.enabled":true,"alert.min_severity":"LOW","alert.severity_map":{"1":"CRITICAL","2":"HIGH","3":"MEDIUM","4":"LOW"},"alert.storage_path":"TEST/BT4/TC-01_live-pipeline/alerts.jsonl","alert.storage_type":"jsonl","alert.suppress_dst_ips":[],"alert.suppress_sids":[],"alert.suppress_src_ips":[],"report.time_bucket":"hour","report.top_n":10}
+config={"max_active_flows":10000,"max_decode_bytes":65536,"max_reassembly_bytes":1048576,"max_reassembly_total_bytes":16777216,"missing_data_policy":"mark","tcp.closed":120,"tcp.established":3600,"tcp.new":60,"udp.established":300,"udp.new":30}
+[A000001] MEDIUM sid=1000002 - 10.10.0.10:40000 -> 10.20.0.10:80 TCP/- count=1
+[A000002] CRITICAL sid=1000001 "Directory traversal detected" 10.10.0.10:40000 -> 10.20.0.10:80 TCP/HTTP count=1
+processed=8 unknown=0 malformed=0
+flows_created=1 flows_closed=1 close.end_of_run=1 decode_errors=0 preprocess_errors=0 flow_errors=0
+detect_events=8 detect_skipped=0 candidates=16 header_rejects=3 content_checks=3 matches=2 detect_errors=0
+alert_in=2 alert_rejected=0 alert_partial=0 alert_suppressed=0 alert_below_severity=0 alert_errors=0 alert_accepted=2 alerts_created=2 alerts_stored=2 alert_write_errors=0
+exit=0
