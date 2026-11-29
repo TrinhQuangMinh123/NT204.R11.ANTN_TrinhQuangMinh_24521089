@@ -7,7 +7,8 @@ Cách phân loại (Requirement 3.6): mỗi thành phần được kiểm riêng
 danh sách `invalid`, thứ ngoài phạm vi ghi vào `unsupported`, rồi duyệt tiếp để còn bắt
 lỗi khác. Cuối cùng có `invalid` -> invalid, không thì có `unsupported` -> unsupported.
 """
-from idps.detect.rule import AddrSpec, ContentSpec, ParseOutcome, PortSpec, Rule
+from idps.detect.rule import (AddrSpec, ContentSpec, DsizeSpec, FlagsSpec, FlowSpec,
+                              ParseOutcome, PortSpec, Rule)
 
 _MAX_DIGITS = 18          # số dài hơn thế coi là sai, tránh int() trên chuỗi khổng lồ
 
@@ -387,6 +388,83 @@ def _build_contents(contents):
         for c in contents if c["pattern"] is not None)
 
 
+# ---- flow, flags, dsize (Requirement 5.6, 5.7, 12.4, 12.8, 12.9)
+
+_FLOW_DIRECTIONS = ("to_server", "to_client")
+_FLOW_STATES = ("established", "not_established")
+_FLAG_LETTERS = frozenset("FSRPAUCE")
+
+
+def _parse_flow(raw):
+    """`flow:to_server,established` -> FlowSpec; tham số lạ -> unsupported, mâu thuẫn -> invalid."""
+    if not raw:
+        raise _invalid("flow thiếu tham số")
+    params = [p.strip() for p in raw.split(",")]
+    if "" in params:
+        raise _invalid(f"flow có tham số rỗng: {_show(raw)}")
+    for pair in (_FLOW_DIRECTIONS, _FLOW_STATES):
+        if pair[0] in params and pair[1] in params:
+            raise _invalid(f"flow có hai tham số mâu thuẫn {pair[0]} và {pair[1]}")
+    for param in params:
+        if param not in _FLOW_DIRECTIONS + _FLOW_STATES:
+            raise _unsupported(f"flow tham số {_show(param)}")
+    return FlowSpec(
+        direction=next((p for p in params if p in _FLOW_DIRECTIONS), None),
+        state=next((p for p in params if p in _FLOW_STATES), None))
+
+
+def _parse_flags(raw):
+    """`flags:[!|*|+]<FSRPAUCE0>[,<mask>]` -> FlagsSpec (Snort 2.9 §3.6.8)."""
+    if not raw:
+        raise _invalid("flags thiếu giá trị")
+    if raw[0] == "!":
+        raise _unsupported("flags phủ định")
+    mode = {"+": "all", "*": "any"}.get(raw[0], "exact")
+    body = raw[1:] if raw[0] in "+*" else raw
+    letters, comma, mask = body.partition(",")
+    if "," in mask:
+        raise _invalid(f"flags có quá một dấu ',': {_show(raw)}")
+    if not letters:
+        raise _invalid(f"flags thiếu cờ: {_show(raw)}")
+    if letters == "0":
+        flags = frozenset()
+    else:
+        for ch in letters:
+            if ch not in _FLAG_LETTERS:
+                raise _invalid(f"flags {_show(raw)}: ký tự {_show(ch)} ngoài FSRPAUCE0"
+                               if ch != "0" else f"flags {_show(raw)}: '0' đi cùng cờ khác")
+        flags = frozenset(letters)
+    if comma and not mask:
+        raise _invalid(f"flags thiếu mặt nạ sau ',': {_show(raw)}")
+    for ch in mask:
+        if ch not in _FLAG_LETTERS:
+            raise _invalid(f"flags {_show(raw)}: mặt nạ có ký tự {_show(ch)} ngoài FSRPAUCE")
+    return FlagsSpec(mode=mode, flags=flags, mask=frozenset(mask))
+
+
+def _dsize_number(text, raw):
+    if not _is_uint(text):
+        raise _invalid(f"dsize sai cú pháp: {_show(raw)}")
+    return _to_int(text, "dsize")
+
+
+def _parse_dsize(raw):
+    """`dsize:N` | `<N` | `>N` | `N<>M` -> DsizeSpec (Snort 2.9 §3.6.7, biên bao gồm)."""
+    if not raw:
+        raise _invalid("dsize thiếu giá trị")
+    if "<>" in raw:
+        low, _, high = raw.partition("<>")
+        a, b = _dsize_number(low.strip(), raw), _dsize_number(high.strip(), raw)
+        if a > b:
+            raise _invalid(f"dsize {a}<>{b}: biên dưới {a} lớn hơn biên trên {b}")
+        return DsizeSpec("range", a, b)
+    if raw[0] == "<":
+        return DsizeSpec("lt", _dsize_number(raw[1:].strip(), raw))
+    if raw[0] == ">":
+        return DsizeSpec("gt", _dsize_number(raw[1:].strip(), raw))
+    return DsizeSpec("eq", _dsize_number(raw, raw))
+
+
 # tên option -> hàm đọc giá trị; tên ngoài bảng này là keyword ngoài phạm vi (3.3)
 _HANDLERS = {
     "sid": _parse_sid,
@@ -394,6 +472,9 @@ _HANDLERS = {
     "priority": _parse_priority,
     "msg": _parse_msg,
     "classtype": _parse_classtype,
+    "flow": _parse_flow,
+    "flags": _parse_flags,
+    "dsize": _parse_dsize,
 }
 # option chỉ được xuất hiện một lần (Requirement 5.8)
 _UNIQUE = {"sid", "rev", "msg", "priority", "classtype", "flow", "flags", "dsize"}
@@ -476,4 +557,5 @@ def _parse(text, file, line):
         dst_addr=dst_addr, dst_ports=dst_ports, options=tuple(options),
         sid=values["sid"], rev=values.get("rev"), priority=values.get("priority"),
         msg=values.get("msg"), classtype=values.get("classtype"),
-        contents=values["contents"]))
+        contents=values["contents"], flow=values.get("flow"),
+        flags=values.get("flags"), dsize=values.get("dsize")))

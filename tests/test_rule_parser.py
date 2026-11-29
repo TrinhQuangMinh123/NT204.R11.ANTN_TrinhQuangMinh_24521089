@@ -263,3 +263,101 @@ def test_hex_pattern_length_counts_bytes_for_depth():
 def test_content_raw_bytes_survive_surrogateescape():
     text = b'alert tcp any any -> any 80 (content:"\xff\xfe"; sid:1;)'.decode("utf-8", "surrogateescape")
     assert parse(text).rule.contents[0].pattern == b"\xff\xfe"
+
+
+# ---------------------------------------------------------------- 2.4 flow, flags, dsize
+
+def test_flow_parsed():
+    flow = content("flow:to_server,established;").rule.flow
+    assert (flow.direction, flow.state) == ("to_server", "established")
+    flow = content("flow: not_established ;").rule.flow
+    assert (flow.direction, flow.state) == (None, "not_established")
+    assert content("").rule.flow is None
+
+
+@pytest.mark.parametrize("options, word", [
+    ("flow:to_server,to_client;", "to_server và to_client"),
+    ("flow:established,not_established;", "established và not_established"),
+    ("flow;", "flow"),
+    ("flow:to_server,;", "rỗng"),
+    ("flow:to_server; flow:established;", "hai lần"),
+])
+def test_flow_invalid(options, word):
+    out = content(options)
+    assert out.status == "invalid" and word in out.reason, out.reason
+
+
+@pytest.mark.parametrize("param", ["from_client", "from_server", "stateless", "no_stream"])
+def test_flow_unsupported_param_is_named(param):
+    out = content(f"flow:{param},established;")
+    assert out.status == "unsupported" and param in out.reason
+
+
+def test_flags_parsed():
+    flags = content("flags:SA,CE;").rule.flags
+    assert (flags.mode, flags.flags, flags.mask) == ("exact", frozenset("SA"), frozenset("CE"))
+    assert content("flags:+S;").rule.flags.mode == "all"
+    assert content("flags:*FR;").rule.flags.mode == "any"
+    zero = content("flags:0;").rule.flags
+    assert (zero.mode, zero.flags, zero.mask) == ("exact", frozenset(), frozenset())
+    assert content("flags:S;").rule.flags.mask == frozenset()
+    assert content("flags:+0;").status == "valid"       # tập rỗng, bộ chỉnh + (Snort cho phép)
+
+
+@pytest.mark.parametrize("options, word", [
+    ("flags:0S;", "'0'"),
+    ("flags:SX;", "'X'"),
+    ("flags:;", "flags"),
+    ("flags:+;", "thiếu cờ"),
+    ("flags:S,;", "mặt nạ"),
+    ("flags:S,C,E;", "dấu ','"),
+    ("flags:S,X;", "'X'"),
+    ("flags:s;", "'s'"),
+    ("flags:S; flags:A;", "hai lần"),
+])
+def test_flags_invalid(options, word):
+    out = content(options)
+    assert out.status == "invalid" and word in out.reason, out.reason
+
+
+def test_flags_negation_is_unsupported():
+    out = content("flags:!S;")
+    assert out.status == "unsupported" and out.reason == "flags phủ định"
+
+
+def test_dsize_parsed():
+    d = content("dsize:>5;").rule.dsize
+    assert (d.op, d.a, d.b) == ("gt", 5, None)
+    d = content("dsize:<5;").rule.dsize
+    assert (d.op, d.a) == ("lt", 5)
+    d = content("dsize:5;").rule.dsize
+    assert (d.op, d.a) == ("eq", 5)
+    d = content("dsize:10<>20;").rule.dsize
+    assert (d.op, d.a, d.b) == ("range", 10, 20)
+    assert content("dsize:7<>7;").rule.dsize.op == "range"
+
+
+@pytest.mark.parametrize("options, word", [
+    ("dsize:10<>5;", "10"),
+    ("dsize:abc;", "'abc'"),
+    ("dsize:>;", "dsize"),
+    ("dsize:<>5;", "dsize"),
+    ("dsize:5<>;", "dsize"),
+    ("dsize:-1;", "'-1'"),
+    ("dsize:1<>2<>3;", "dsize"),
+    ("dsize;", "dsize"),
+    ("dsize:5; dsize:6;", "hai lần"),
+])
+def test_dsize_invalid(options, word):
+    out = content(options)
+    assert out.status == "invalid" and word in out.reason, out.reason
+
+
+def test_dsize_range_error_names_both_bounds():
+    reason = content("dsize:10<>5;").reason
+    assert "10" in reason and "5" in reason
+
+
+def test_invalid_beats_unsupported_across_options():
+    out = content("flow:from_client; flags:0S;")
+    assert out.status == "invalid" and "'0'" in out.reason
