@@ -81,3 +81,51 @@ def test_json_round_trip_and_event_untouched():
     d = generate(EVENT, {"flow_id": 1}, rule, MatchResult(contents=(hit,), options=()))
     assert json.loads(json.dumps(d)) == d
     assert EVENT == before
+
+
+# ---- 6.3 property test (Property 18)
+
+import base64
+import random
+
+from idps.detect.matcher import match
+from idps.detect.view import make_view
+
+RULES_18 = (
+    'alert tcp any any -> any 80 (msg:"a"; content:"GET"; sid:1; rev:3;)',
+    "alert tcp any any -> any 80 (flags:A; dsize:>0; sid:2; priority:2;)",
+    "alert tcp any any -> any any (flow:to_server,established; sid:3; classtype:x;)",
+    'alert tcp any any -> any any (dsize:<20; content:"/"; flags:+A; sid:4;)',
+    "alert tcp any any -> any 80 (sid:5;)",
+)
+
+
+def test_property_18_detection_event_shape():
+    rng = random.Random(18)
+    rules = [mk(text) for text in RULES_18]
+    shapes = set()
+    for _ in range(300):
+        payload = rng.choice([b"GET /a\r\n", b"xyz/", b"\x00\xff/"])
+        event = {"schema_version": 2, "packet_id": rng.randint(1, 99), "app_proto": rng.choice([None, "HTTP"]),
+                 "timestamp": f"2026-11-20T08:00:{rng.randint(0, 59):02d}.000001Z",
+                 "network_proto": "IPv4", "transport_proto": "TCP", "src_ip": "10.0.0.1",
+                 "dst_ip": "10.0.0.2", "src_port": 1234, "dst_port": 80, "udp": None,
+                 "tcp": {"flags": ["ACK"], "payload_len": len(payload),
+                         "payload_b64": base64.b64encode(payload).decode()}}
+        ctx = rng.choice([None, {"flow_id": rng.randint(1, 9), "direction": "forward",
+                                 "state": "ESTABLISHED", "forward_packet_count": 2,
+                                 "backward_packet_count": 1}])
+        rule = rng.choice(rules)
+        result = match(rule, make_view(event, ctx), {})
+        if result is None:
+            continue
+        d = generate(event, ctx, rule, result)
+        assert list(d) == KEYS and json.loads(json.dumps(d)) == d
+        assert d["timestamp"] == event["timestamp"]
+        assert d["flow_id"] == (None if ctx is None else ctx["flow_id"])
+        assert bool(d["match"]["contents"]) == bool(rule.contents)
+        assert [o["name"] for o in d["match"]["options"]] == \
+            [n for n, _ in rule.options if n in ("flow", "flags", "dsize")]
+        assert (d["rev"], d["msg"]) == (rule.rev, rule.msg)
+        shapes.add((bool(rule.contents), ctx is None))
+    assert len(shapes) == 4                       # có/không content x có/không flow context
