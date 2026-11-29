@@ -1,0 +1,1 @@
+{"alert": {"enabled": true, "storage_path": "TEST/BT4/TC-07_aggregation-window/alerts.jsonl", "aggregation_window": 60}}
