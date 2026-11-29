@@ -1,0 +1,42 @@
+IDS SECURITY REPORT
+Source: TEST/BT4/TC-11_report-summary/alerts.jsonl (skipped records: 0)
+Period: * -> *
+Total alerts: 5 | Events: 8 | Critical: 1 | High: 1 | Medium: 2 | Low: 1
+Top SID: 1000003 (2) | Top source: 192.0.2.3 (2)
+
+[Severity]
+  1. CRITICAL  alerts=1  events=3
+  2. HIGH  alerts=1  events=2
+  3. MEDIUM  alerts=2  events=2
+  4. LOW  alerts=1  events=1
+
+[Top 10 SID]
+  1. 1000003  alerts=2  events=2
+  2. 1000001  alerts=1  events=3
+  3. 1000002  alerts=1  events=2
+  4. 1000004  alerts=1  events=1
+
+[Top 10 classtype]
+  1. test-class  alerts=5  events=8
+
+[Top 10 source IP]
+  1. 192.0.2.3  alerts=2  events=2
+  2. 192.0.2.1  alerts=1  events=3
+  3. 192.0.2.2  alerts=1  events=2
+  4. 192.0.2.4  alerts=1  events=1
+
+[Top 10 destination IP]
+  1. 198.51.100.1  alerts=1  events=3
+  2. 198.51.100.2  alerts=1  events=2
+  3. 198.51.100.3  alerts=1  events=1
+  4. 198.51.100.4  alerts=1  events=1
+  5. 198.51.100.5  alerts=1  events=1
+
+[Protocol]
+  1. TCP  alerts=5  events=8
+
+[Application protocol]
+  1. HTTP  alerts=5  events=8
+
+[Alerts per hour]
+  1. 2026-11-15T08:00Z  alerts=5  events=8

@@ -1,0 +1,581 @@
+==============================================================================
+TEST CASE : TC-11_report-summary
+BÀI TẬP   : BT4
+THƯ MỤC   : TEST/BT4/TC-11_report-summary
+==============================================================================
+
+[1] LỆNH CHẠY LẠI (run.sh, nguyên văn)
+------------------------------------------------------------------------------
+export HOST_UID=$(id -u) HOST_GID=$(id -g)
+TC=TEST/BT4/TC-11_report-summary
+run4() { raw=$(mktemp); docker compose run --rm -T idps-offline sh -c "python main.py $* --config $TC/config.json 2>&1" > $raw 2>&1; code=$?; grep -v '^ *Container ' $raw >> $TC/run.log; echo "exit=$code" >> $TC/run.log; rm -f $raw; }
+rm -f $TC/run.log $TC/alerts.jsonl $TC/report*
+run4 --alerts-from $TC/detections.jsonl
+run4 --report --report-json $TC/report.json --report-text $TC/report.txt
+
+[2] ĐẦU VÀO
+------------------------------------------------------------------------------
+config.json — 91 byte  (md5 ccd62de6396acdb81c3976b7d547c7db)
+{"alert": {"enabled": true, "storage_path": "TEST/BT4/TC-11_report-summary/alerts.jsonl"}}
+
+
+[3] CHƯƠNG TRÌNH IN RA (run.log, nguyên văn)
+------------------------------------------------------------------------------
+alert_config={"alert.aggregation_enabled":true,"alert.aggregation_window":60,"alert.brief_path":"","alert.default_severity":"MEDIUM","alert.enabled":true,"alert.min_severity":"LOW","alert.severity_map":{"1":"CRITICAL","2":"HIGH","3":"MEDIUM","4":"LOW"},"alert.storage_path":"TEST/BT4/TC-11_report-summary/alerts.jsonl","alert.storage_type":"jsonl","alert.suppress_dst_ips":[],"alert.suppress_sids":[],"alert.suppress_src_ips":[],"report.time_bucket":"hour","report.top_n":10}
+[A000001] CRITICAL sid=1000001 "ALERT TEST" 192.0.2.1:40000 -> 198.51.100.1:80 TCP/HTTP count=3
+[A000002] HIGH sid=1000002 "ALERT TEST" 192.0.2.2:40000 -> 198.51.100.2:80 TCP/HTTP count=2
+[A000003] MEDIUM sid=1000003 "ALERT TEST" 192.0.2.3:40000 -> 198.51.100.3:80 TCP/HTTP count=1
+[A000004] LOW sid=1000004 "ALERT TEST" 192.0.2.4:40000 -> 198.51.100.4:80 TCP/HTTP count=1
+[A000005] MEDIUM sid=1000003 "ALERT TEST" 192.0.2.3:40000 -> 198.51.100.5:80 TCP/HTTP count=1
+alert_in=8 alert_rejected=0 alert_partial=0 alert_suppressed=0 alert_below_severity=0 alert_errors=0 alert_accepted=8 alerts_created=5 alerts_stored=5 alert_write_errors=0
+exit=0
+exit=0
+
+[4] KẾT QUẢ — alerts.jsonl
+------------------------------------------------------------------------------
+alerts.jsonl — 5 dòng, mỗi dòng một alert  (md5 3233d6662ead62e0845e5ca0abd3c2b1)
+
+-- dòng 1/5 ------------------------------------------------------------------
+{
+  "alert_id": "A000001",
+  "schema_version": 1,
+  "status": "complete",
+  "issues": [],
+  "timestamp": "2026-11-15T08:00:00.000000Z",
+  "first_seen": "2026-11-15T08:00:00.000000Z",
+  "last_seen": "2026-11-15T08:00:20.000000Z",
+  "count": 3,
+  "first_packet_id": 1,
+  "last_packet_id": 3,
+  "sid": 1000001,
+  "rev": 1,
+  "message": "ALERT TEST",
+  "priority": 1,
+  "severity": "CRITICAL",
+  "classtype": "test-class",
+  "src_ip": "192.0.2.1",
+  "src_port": 40000,
+  "dst_ip": "198.51.100.1",
+  "dst_port": 80,
+  "protocol": "TCP",
+  "application_protocol": "HTTP",
+  "flow_id": 1
+}
+-- dòng 2/5 ------------------------------------------------------------------
+{
+  "alert_id": "A000002",
+  "schema_version": 1,
+  "status": "complete",
+  "issues": [],
+  "timestamp": "2026-11-15T08:01:00.000000Z",
+  "first_seen": "2026-11-15T08:01:00.000000Z",
+  "last_seen": "2026-11-15T08:01:30.000000Z",
+  "count": 2,
+  "first_packet_id": 4,
+  "last_packet_id": 5,
+  "sid": 1000002,
+  "rev": 1,
+  "message": "ALERT TEST",
+  "priority": 2,
+  "severity": "HIGH",
+  "classtype": "test-class",
+  "src_ip": "192.0.2.2",
+  "src_port": 40000,
+  "dst_ip": "198.51.100.2",
+  "dst_port": 80,
+  "protocol": "TCP",
+  "application_protocol": "HTTP",
+  "flow_id": 1
+}
+-- dòng 3/5 ------------------------------------------------------------------
+{
+  "alert_id": "A000003",
+  "schema_version": 1,
+  "status": "complete",
+  "issues": [],
+  "timestamp": "2026-11-15T08:03:00.000000Z",
+  "first_seen": "2026-11-15T08:03:00.000000Z",
+  "last_seen": "2026-11-15T08:03:00.000000Z",
+  "count": 1,
+  "first_packet_id": 6,
+  "last_packet_id": 6,
+  "sid": 1000003,
+  "rev": 1,
+  "message": "ALERT TEST",
+  "priority": 3,
+  "severity": "MEDIUM",
+  "classtype": "test-class",
+  "src_ip": "192.0.2.3",
+  "src_port": 40000,
+  "dst_ip": "198.51.100.3",
+  "dst_port": 80,
+  "protocol": "TCP",
+  "application_protocol": "HTTP",
+  "flow_id": 1
+}
+-- dòng 4/5 ------------------------------------------------------------------
+{
+  "alert_id": "A000004",
+  "schema_version": 1,
+  "status": "complete",
+  "issues": [],
+  "timestamp": "2026-11-15T08:04:00.000000Z",
+  "first_seen": "2026-11-15T08:04:00.000000Z",
+  "last_seen": "2026-11-15T08:04:00.000000Z",
+  "count": 1,
+  "first_packet_id": 7,
+  "last_packet_id": 7,
+  "sid": 1000004,
+  "rev": 1,
+  "message": "ALERT TEST",
+  "priority": 4,
+  "severity": "LOW",
+  "classtype": "test-class",
+  "src_ip": "192.0.2.4",
+  "src_port": 40000,
+  "dst_ip": "198.51.100.4",
+  "dst_port": 80,
+  "protocol": "TCP",
+  "application_protocol": "HTTP",
+  "flow_id": 1
+}
+-- dòng 5/5 ------------------------------------------------------------------
+{
+  "alert_id": "A000005",
+  "schema_version": 1,
+  "status": "complete",
+  "issues": [],
+  "timestamp": "2026-11-15T08:05:00.000000Z",
+  "first_seen": "2026-11-15T08:05:00.000000Z",
+  "last_seen": "2026-11-15T08:05:00.000000Z",
+  "count": 1,
+  "first_packet_id": 8,
+  "last_packet_id": 8,
+  "sid": 1000003,
+  "rev": 1,
+  "message": "ALERT TEST",
+  "priority": 3,
+  "severity": "MEDIUM",
+  "classtype": "test-class",
+  "src_ip": "192.0.2.3",
+  "src_port": 40000,
+  "dst_ip": "198.51.100.5",
+  "dst_port": 80,
+  "protocol": "TCP",
+  "application_protocol": "HTTP",
+  "flow_id": 1
+}
+
+[5] KẾT QUẢ — detections.jsonl
+------------------------------------------------------------------------------
+detections.jsonl — 8 dòng, mỗi dòng một Detection Event  (md5 32834cd742a9c491eb505ef132203d73)
+
+-- dòng 1/8 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "timestamp": "2026-11-15T08:00:00.000000Z",
+  "packet_id": 1,
+  "sid": 1000001,
+  "rev": 1,
+  "msg": "ALERT TEST",
+  "priority": 1,
+  "classtype": "test-class",
+  "src_ip": "192.0.2.1",
+  "src_port": 40000,
+  "dst_ip": "198.51.100.1",
+  "dst_port": 80,
+  "protocol": "TCP",
+  "application_protocol": "HTTP",
+  "flow_id": 1,
+  "match": {
+    "contents": [],
+    "options": []
+  }
+}
+-- dòng 2/8 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "timestamp": "2026-11-15T08:00:10.000000Z",
+  "packet_id": 2,
+  "sid": 1000001,
+  "rev": 1,
+  "msg": "ALERT TEST",
+  "priority": 1,
+  "classtype": "test-class",
+  "src_ip": "192.0.2.1",
+  "src_port": 40000,
+  "dst_ip": "198.51.100.1",
+  "dst_port": 80,
+  "protocol": "TCP",
+  "application_protocol": "HTTP",
+  "flow_id": 1,
+  "match": {
+    "contents": [],
+    "options": []
+  }
+}
+-- dòng 3/8 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "timestamp": "2026-11-15T08:00:20.000000Z",
+  "packet_id": 3,
+  "sid": 1000001,
+  "rev": 1,
+  "msg": "ALERT TEST",
+  "priority": 1,
+  "classtype": "test-class",
+  "src_ip": "192.0.2.1",
+  "src_port": 40000,
+  "dst_ip": "198.51.100.1",
+  "dst_port": 80,
+  "protocol": "TCP",
+  "application_protocol": "HTTP",
+  "flow_id": 1,
+  "match": {
+    "contents": [],
+    "options": []
+  }
+}
+-- dòng 4/8 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "timestamp": "2026-11-15T08:01:00.000000Z",
+  "packet_id": 4,
+  "sid": 1000002,
+  "rev": 1,
+  "msg": "ALERT TEST",
+  "priority": 2,
+  "classtype": "test-class",
+  "src_ip": "192.0.2.2",
+  "src_port": 40000,
+  "dst_ip": "198.51.100.2",
+  "dst_port": 80,
+  "protocol": "TCP",
+  "application_protocol": "HTTP",
+  "flow_id": 1,
+  "match": {
+    "contents": [],
+    "options": []
+  }
+}
+-- dòng 5/8 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "timestamp": "2026-11-15T08:01:30.000000Z",
+  "packet_id": 5,
+  "sid": 1000002,
+  "rev": 1,
+  "msg": "ALERT TEST",
+  "priority": 2,
+  "classtype": "test-class",
+  "src_ip": "192.0.2.2",
+  "src_port": 40000,
+  "dst_ip": "198.51.100.2",
+  "dst_port": 80,
+  "protocol": "TCP",
+  "application_protocol": "HTTP",
+  "flow_id": 1,
+  "match": {
+    "contents": [],
+    "options": []
+  }
+}
+-- dòng 6/8 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "timestamp": "2026-11-15T08:03:00.000000Z",
+  "packet_id": 6,
+  "sid": 1000003,
+  "rev": 1,
+  "msg": "ALERT TEST",
+  "priority": 3,
+  "classtype": "test-class",
+  "src_ip": "192.0.2.3",
+  "src_port": 40000,
+  "dst_ip": "198.51.100.3",
+  "dst_port": 80,
+  "protocol": "TCP",
+  "application_protocol": "HTTP",
+  "flow_id": 1,
+  "match": {
+    "contents": [],
+    "options": []
+  }
+}
+-- dòng 7/8 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "timestamp": "2026-11-15T08:04:00.000000Z",
+  "packet_id": 7,
+  "sid": 1000004,
+  "rev": 1,
+  "msg": "ALERT TEST",
+  "priority": 4,
+  "classtype": "test-class",
+  "src_ip": "192.0.2.4",
+  "src_port": 40000,
+  "dst_ip": "198.51.100.4",
+  "dst_port": 80,
+  "protocol": "TCP",
+  "application_protocol": "HTTP",
+  "flow_id": 1,
+  "match": {
+    "contents": [],
+    "options": []
+  }
+}
+-- dòng 8/8 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "timestamp": "2026-11-15T08:05:00.000000Z",
+  "packet_id": 8,
+  "sid": 1000003,
+  "rev": 1,
+  "msg": "ALERT TEST",
+  "priority": 3,
+  "classtype": "test-class",
+  "src_ip": "192.0.2.3",
+  "src_port": 40000,
+  "dst_ip": "198.51.100.5",
+  "dst_port": 80,
+  "protocol": "TCP",
+  "application_protocol": "HTTP",
+  "flow_id": 1,
+  "match": {
+    "contents": [],
+    "options": []
+  }
+}
+
+[6] KẾT QUẢ — report.json  (md5 d9b595ea34216f8552d6e75241e09a52, tệp gốc một dòng, in lại indent=2)
+------------------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "source": {
+    "path": "TEST/BT4/TC-11_report-summary/alerts.jsonl",
+    "skipped_records": 0
+  },
+  "period": {
+    "from": null,
+    "to": null
+  },
+  "top_n": 10,
+  "time_bucket": "hour",
+  "summary": {
+    "total_alerts": 5,
+    "total_events": 8
+  },
+  "severity": [
+    {
+      "severity": "CRITICAL",
+      "alerts": 1,
+      "events": 3
+    },
+    {
+      "severity": "HIGH",
+      "alerts": 1,
+      "events": 2
+    },
+    {
+      "severity": "MEDIUM",
+      "alerts": 2,
+      "events": 2
+    },
+    {
+      "severity": "LOW",
+      "alerts": 1,
+      "events": 1
+    }
+  ],
+  "by_sid": [
+    {
+      "sid": 1000003,
+      "message": "ALERT TEST",
+      "alerts": 2,
+      "events": 2
+    },
+    {
+      "sid": 1000001,
+      "message": "ALERT TEST",
+      "alerts": 1,
+      "events": 3
+    },
+    {
+      "sid": 1000002,
+      "message": "ALERT TEST",
+      "alerts": 1,
+      "events": 2
+    },
+    {
+      "sid": 1000004,
+      "message": "ALERT TEST",
+      "alerts": 1,
+      "events": 1
+    }
+  ],
+  "by_classtype": [
+    {
+      "classtype": "test-class",
+      "alerts": 5,
+      "events": 8
+    }
+  ],
+  "top_sid": [
+    {
+      "sid": 1000003,
+      "message": "ALERT TEST",
+      "alerts": 2,
+      "events": 2
+    },
+    {
+      "sid": 1000001,
+      "message": "ALERT TEST",
+      "alerts": 1,
+      "events": 3
+    },
+    {
+      "sid": 1000002,
+      "message": "ALERT TEST",
+      "alerts": 1,
+      "events": 2
+    },
+    {
+      "sid": 1000004,
+      "message": "ALERT TEST",
+      "alerts": 1,
+      "events": 1
+    }
+  ],
+  "top_classtype": [
+    {
+      "classtype": "test-class",
+      "alerts": 5,
+      "events": 8
+    }
+  ],
+  "top_src_ip": [
+    {
+      "ip": "192.0.2.3",
+      "alerts": 2,
+      "events": 2
+    },
+    {
+      "ip": "192.0.2.1",
+      "alerts": 1,
+      "events": 3
+    },
+    {
+      "ip": "192.0.2.2",
+      "alerts": 1,
+      "events": 2
+    },
+    {
+      "ip": "192.0.2.4",
+      "alerts": 1,
+      "events": 1
+    }
+  ],
+  "top_dst_ip": [
+    {
+      "ip": "198.51.100.1",
+      "alerts": 1,
+      "events": 3
+    },
+    {
+      "ip": "198.51.100.2",
+      "alerts": 1,
+      "events": 2
+    },
+    {
+      "ip": "198.51.100.3",
+      "alerts": 1,
+      "events": 1
+    },
+    {
+      "ip": "198.51.100.4",
+      "alerts": 1,
+      "events": 1
+    },
+    {
+      "ip": "198.51.100.5",
+      "alerts": 1,
+      "events": 1
+    }
+  ],
+  "by_protocol": [
+    {
+      "protocol": "TCP",
+      "alerts": 5,
+      "events": 8
+    }
+  ],
+  "by_application_protocol": [
+    {
+      "application_protocol": "HTTP",
+      "alerts": 5,
+      "events": 8
+    }
+  ],
+  "timeline": [
+    {
+      "bucket": "2026-11-15T08:00Z",
+      "alerts": 5,
+      "events": 8
+    }
+  ]
+}
+
+[7] KẾT QUẢ — report.txt  (nguyên văn)
+------------------------------------------------------------------------------
+IDS SECURITY REPORT
+Source: TEST/BT4/TC-11_report-summary/alerts.jsonl (skipped records: 0)
+Period: * -> *
+Total alerts: 5 | Events: 8 | Critical: 1 | High: 1 | Medium: 2 | Low: 1
+Top SID: 1000003 (2) | Top source: 192.0.2.3 (2)
+
+[Severity]
+  1. CRITICAL  alerts=1  events=3
+  2. HIGH  alerts=1  events=2
+  3. MEDIUM  alerts=2  events=2
+  4. LOW  alerts=1  events=1
+
+[Top 10 SID]
+  1. 1000003  alerts=2  events=2
+  2. 1000001  alerts=1  events=3
+  3. 1000002  alerts=1  events=2
+  4. 1000004  alerts=1  events=1
+
+[Top 10 classtype]
+  1. test-class  alerts=5  events=8
+
+[Top 10 source IP]
+  1. 192.0.2.3  alerts=2  events=2
+  2. 192.0.2.1  alerts=1  events=3
+  3. 192.0.2.2  alerts=1  events=2
+  4. 192.0.2.4  alerts=1  events=1
+
+[Top 10 destination IP]
+  1. 198.51.100.1  alerts=1  events=3
+  2. 198.51.100.2  alerts=1  events=2
+  3. 198.51.100.3  alerts=1  events=1
+  4. 198.51.100.4  alerts=1  events=1
+  5. 198.51.100.5  alerts=1  events=1
+
+[Protocol]
+  1. TCP  alerts=5  events=8
+
+[Application protocol]
+  1. HTTP  alerts=5  events=8
+
+[Alerts per hour]
+  1. 2026-11-15T08:00Z  alerts=5  events=8
+
+[8] GHI CHÚ
+------------------------------------------------------------------------------
+Bản gốc một-dòng-một-bản-ghi nằm trong các tệp .jsonl / .json cùng thư mục; mục
+KẾT QUẢ ở trên là chính các tệp đó in nhiều dòng, không sửa giá trị nào.
+Kịch bản, mong đợi tính tay trước khi chạy, thực tế và nhận xét: README.md cùng thư mục.
+Tệp này do script ghép lại từ các tệp đã commit, nên sinh lại luôn ra kết quả
+giống từng byte:
+    python3 tests/tools/make_evidence.py TEST/BT4/TC-11_report-summary
+    python3 tests/tools/make_evidence.py --check TEST/BT4/TC-11_report-summary
