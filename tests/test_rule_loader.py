@@ -191,3 +191,164 @@ def test_entry_to_dict_is_json(tmp_path):
     rep, _, _ = load(tmp_path, {"a.rules": rule(1) + "junk\n"})
     json.dumps([e.to_dict() for e in rep.entries])
     assert rep.entries[1].to_dict()["rule"] is None
+
+
+# ---------------------------------------------------------------- 3.3 property tests (Property 1, 2, 7, 8)
+
+import random
+
+from idps.detect import loader as loader_module
+from idps.detect.rule import ParseOutcome
+
+ROUNDS = 500
+
+
+def test_property_1_only_real_rules_reach_the_parser(tmp_path, monkeypatch):
+    """Dựng file từ các rule logic đã biết (xen dòng trống/comment) -> Parser nhận đúng chúng."""
+    seen = []
+
+    def spy(text, file, line):
+        seen.append((line, text))
+        return ParseOutcome("invalid", "spy")
+
+    monkeypatch.setattr(loader_module, "parse_rule", spy)
+    rng = random.Random(1)
+    for n in range(ROUNDS):
+        physical, expected, unfinished = [], [], None
+        for _ in range(rng.randint(0, 6)):
+            segs = [rng.choice(["alert x", "a;b", " (sid:1;", "z"]) + rng.choice(["", " "])
+                    for _ in range(rng.randint(1, 3))]
+            segs[-1] = segs[-1].rstrip() + "q"           # mảnh cuối không kết thúc bằng khoảng trắng
+            first = None
+            for i, seg in enumerate(segs):
+                for _ in range(rng.randint(0, 2)):        # rác xen giữa, kể cả trong lúc nối
+                    physical.append(rng.choice(["", "   ", "# c", "  #x \\"]))
+                if first is None:
+                    first = len(physical) + 1
+                tail = "\\" if i < len(segs) - 1 else ""
+                physical.append(seg + tail + (" " if tail and rng.random() < .3 else ""))
+            expected.append((first, "".join(segs)))
+        if rng.random() < .3:                              # đuôi file kết thúc bằng `\`
+            physical.append("tail\\")
+            unfinished = len(physical)
+        path = tmp_path / f"p1_{n}.rules"
+        path.write_text("\n".join(physical) + "\n")
+        seen.clear()
+        rep = load_rules([str(path)], [], [], lambda m: None)
+        assert seen == expected, physical
+        assert len(rep.entries) == len(expected) + (unfinished is not None)
+        if unfinished:
+            last = rep.entries[-1]
+            assert (last.line, last.status, last.reason) == (unfinished, "invalid", "rule chưa kết thúc")
+
+
+def make_corpus(rng, tmp_path, tag):
+    """Sinh vài file rule ngẫu nhiên. Trả (đường dẫn, mục từng file) với mục = (loại, sid, rev, dòng)."""
+    paths, files = [], []
+    for f in range(rng.randint(1, 4)):
+        path = str(tmp_path / f"{tag}_{f}.rules")
+        lines, items = [], []
+        if rng.random() < .15:
+            paths.append(path + ".missing")               # file không tồn tại
+            files.append(None)
+            continue
+        for _ in range(rng.randint(0, 8)):
+            while rng.random() < .3:
+                lines.append(rng.choice(["", "# note"]))
+            kind = rng.choice(["valid", "valid", "valid", "invalid", "unsupported"])
+            sid, rev = rng.randint(1, 5), rng.choice([None, 1, 2, 3])
+            if kind == "valid":
+                text = rule(sid, rev).rstrip("\n")
+            elif kind == "invalid":
+                text = f"junk {rng.random()}"
+            else:
+                text = f'alert tcp any any -> any 80 (sid:{sid}; pcre:"x";)'
+            lines.append(text)
+            items.append((kind, sid, rev, len(lines)))
+        with open(path, "w") as handle:
+            handle.write("\n".join(lines) + "\n")
+        paths.append(path)
+        files.append(items)
+    return paths, files
+
+
+def expected_survivors(paths, files, off_files, off_sids):
+    """Mô hình tham chiếu: (số disabled, số duplicate, [(file, dòng, sid, rev)] của rule giữ lại)."""
+    disabled, groups = 0, {}
+    for idx, items in enumerate(files):
+        for kind, sid, rev, line in items or []:
+            if kind != "valid":
+                continue
+            if idx in off_files or sid in off_sids:
+                disabled += 1
+            else:
+                groups.setdefault(sid, []).append((paths[idx], line, sid, rev, idx))
+    kept = []
+    for members in groups.values():
+        best = members[0]
+        for m in members[1:]:
+            if (m[3] or 0) >= (best[3] or 0):             # rev lớn hơn, hoà -> rule sau
+                best = m
+        kept.append(best)
+    dup = sum(len(m) - 1 for m in groups.values())
+    kept.sort(key=lambda m: (m[4], m[1]))
+    return disabled, dup, kept
+
+
+def run_corpus(rng, tmp_path, tag):
+    paths, files = make_corpus(rng, tmp_path, tag)
+    off_files = {i for i in range(len(paths)) if rng.random() < .25}
+    off_sids = {s for s in range(1, 8) if rng.random() < .25}
+    warns = []
+    rep = load_rules(paths, [paths[i] for i in sorted(off_files)], sorted(off_sids), warns.append)
+    return paths, files, off_files, off_sids, rep, warns
+
+
+def test_property_2_counts_are_a_partition(tmp_path):
+    rng = random.Random(2)
+    for n in range(ROUNDS):
+        paths, files, off_files, off_sids, rep, warns = run_corpus(rng, tmp_path, f"p2_{n}")
+        items = [i for f in files for i in (f or [])]
+        count = lambda k: sum(1 for i in items if i[0] == k)
+        disabled, dup, kept = expected_survivors(paths, files, off_files, off_sids)
+        assert sum(rep.counts.values()) == len(items) == len(rep.entries)
+        assert rep.counts == {"valid": len(kept), "invalid": count("invalid"),
+                              "unsupported": count("unsupported"),
+                              "disabled": disabled, "duplicate": dup}
+        assert rep.counts["valid"] == len(rep.rules)
+        assert [(r.file, r.line) for r in rep.rules] == [(k[0], k[1]) for k in kept]
+        assert [r.order for r in rep.rules] == list(range(len(kept)))
+        assert sum(w.startswith("cannot read ") for w in warns) == files.count(None)
+        bad = [w for w in warns if ": invalid: " in w or ": unsupported: " in w]
+        assert len(bad) == count("invalid") + count("unsupported")
+
+
+def test_property_7_disabled_rules_never_enter_repository(tmp_path):
+    rng = random.Random(7)
+    for n in range(ROUNDS):
+        paths, files, off_files, off_sids, rep, warns = run_corpus(rng, tmp_path, f"p7_{n}")
+        off_paths = {paths[i] for i in off_files}
+        assert all(r.file not in off_paths and r.sid not in off_sids for r in rep.rules)
+        valid_sids = {sid for f in files for kind, sid, _, _ in (f or []) if kind == "valid"}
+        for sid in range(1, 8):
+            got = warns.count(f"disabled sid {sid} not found")
+            assert got == (1 if sid in off_sids and sid not in valid_sids else 0), (sid, warns)
+
+
+def test_property_8_duplicate_sid_resolution(tmp_path):
+    rng = random.Random(8)
+    for n in range(ROUNDS):
+        revs = [rng.choice([None, 1, 2, 3]) for _ in range(rng.randint(1, 7))]
+        paths = []
+        for i in range(0, len(revs), 3):                   # chia ra vài file
+            path = tmp_path / f"p8_{n}_{i}.rules"
+            path.write_text("".join(rule(42, r) for r in revs[i:i + 3]))
+            paths.append(str(path))
+        warns = []
+        rep = load_rules(paths, [], [], warns.append)
+        best = max(range(len(revs)), key=lambda i: ((revs[i] or 0), i))   # rev lớn nhất, hoà -> sau
+        assert len(rep.rules) == 1 and rep.rules[0].rev == revs[best]
+        assert rep.counts["duplicate"] == len(revs) - 1
+        assert sum("duplicate sid 42" in w for w in warns) == len(revs) - 1
+        kept_entry = [e for e in rep.entries if e.status == "valid"]
+        assert len(kept_entry) == 1 and rep.entries.index(kept_entry[0]) == best
