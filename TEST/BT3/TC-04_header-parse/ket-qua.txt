@@ -1,0 +1,659 @@
+==============================================================================
+TEST CASE : TC-04_header-parse
+BÀI TẬP   : BT3
+THƯ MỤC   : TEST/BT3/TC-04_header-parse
+==============================================================================
+
+[1] LỆNH CHẠY LẠI
+------------------------------------------------------------------------------
+export HOST_UID=$(id -u) HOST_GID=$(id -g)
+TC=TEST/BT3/TC-04_header-parse
+docker compose run --rm -T idps-offline sh -c "python main.py --check-rules --rule-report $TC/rule-report.jsonl --set rules.files=$TC/local.rules 2>&1" > /tmp/raw.log 2>&1; code=$?
+grep -v '^ *Container ' /tmp/raw.log > $TC/run.log; echo "exit=$code" >> $TC/run.log
+
+[2] ĐẦU VÀO
+------------------------------------------------------------------------------
+local.rules — 870 byte  (md5 24fc4af6ddf0278120990061b24762fd)
+alert tcp any any -> any any (msg:"H1 any any"; sid:1000001; rev:1;)
+alert tcp 10.0.0.5 any -> 192.168.1.20 80 (msg:"H2 ip don va port don"; sid:1000002; rev:1;)
+alert tcp 10.0.0.77/24 any -> 192.168.1.0/24 80 (msg:"H3 CIDR /24 co bit host"; sid:1000003; rev:1;)
+alert tcp 0.0.0.0/0 any -> any 80 (msg:"H4 CIDR /0"; sid:1000004; rev:1;)
+alert tcp 10.0.0.5/32 any -> 192.168.1.20/32 80 (msg:"H5 CIDR /32"; sid:1000005; rev:1;)
+alert udp any 53 -> any any (msg:"H6 UDP port nguon don"; sid:1000006; rev:1;)
+alert tcp any 1024:2048 -> any 80 (msg:"H7 khoang port"; sid:1000007; rev:1;)
+alert tcp any :1023 -> any 80 (msg:"H8 khoang port mo dau"; sid:1000008; rev:1;)
+alert tcp any 1024: -> any 80 (msg:"H9 khoang port mo cuoi"; sid:1000009; rev:1;)
+alert tcp any any <> any 80 (msg:"H10 direction hai chieu"; sid:1000010; rev:1;)
+alert tcp any any -> any 80 (sid:1000011;)
+
+
+[3] CHƯƠNG TRÌNH IN RA (run.log, nguyên văn)
+------------------------------------------------------------------------------
+rules_config={"disabled_files":[],"disabled_sids":[],"files":["TEST/BT3/TC-04_header-parse/local.rules"]}
+rules_valid=11 rules_invalid=0 rules_unsupported=0 rules_disabled=0 rules_duplicate=0
+exit=0
+
+[4] KẾT QUẢ — rule-report.jsonl
+------------------------------------------------------------------------------
+rule-report.jsonl — 11 dòng, mỗi dòng một rule  (md5 73b0597ebd75bc2a5b41874a1058e2a8)
+
+-- dòng 1/11 -----------------------------------------------------------------
+{
+  "file": "TEST/BT3/TC-04_header-parse/local.rules",
+  "line": 1,
+  "status": "valid",
+  "reason": null,
+  "rule": {
+    "order": 0,
+    "file": "TEST/BT3/TC-04_header-parse/local.rules",
+    "line": 1,
+    "action": "alert",
+    "protocol": "tcp",
+    "src_addr": {
+      "net": 0,
+      "prefix": 0
+    },
+    "src_ports": {
+      "low": 0,
+      "high": 65535,
+      "kind": "any"
+    },
+    "direction": "->",
+    "dst_addr": {
+      "net": 0,
+      "prefix": 0
+    },
+    "dst_ports": {
+      "low": 0,
+      "high": 65535,
+      "kind": "any"
+    },
+    "options": [
+      [
+        "msg",
+        "\"H1 any any\""
+      ],
+      [
+        "sid",
+        "1000001"
+      ],
+      [
+        "rev",
+        "1"
+      ]
+    ],
+    "sid": 1000001,
+    "rev": 1,
+    "priority": null,
+    "msg": "H1 any any",
+    "classtype": null,
+    "contents": [],
+    "flow": null,
+    "flags": null,
+    "dsize": null
+  }
+}
+-- dòng 2/11 -----------------------------------------------------------------
+{
+  "file": "TEST/BT3/TC-04_header-parse/local.rules",
+  "line": 2,
+  "status": "valid",
+  "reason": null,
+  "rule": {
+    "order": 1,
+    "file": "TEST/BT3/TC-04_header-parse/local.rules",
+    "line": 2,
+    "action": "alert",
+    "protocol": "tcp",
+    "src_addr": {
+      "net": 167772165,
+      "prefix": 32
+    },
+    "src_ports": {
+      "low": 0,
+      "high": 65535,
+      "kind": "any"
+    },
+    "direction": "->",
+    "dst_addr": {
+      "net": 3232235796,
+      "prefix": 32
+    },
+    "dst_ports": {
+      "low": 80,
+      "high": 80,
+      "kind": "single"
+    },
+    "options": [
+      [
+        "msg",
+        "\"H2 ip don va port don\""
+      ],
+      [
+        "sid",
+        "1000002"
+      ],
+      [
+        "rev",
+        "1"
+      ]
+    ],
+    "sid": 1000002,
+    "rev": 1,
+    "priority": null,
+    "msg": "H2 ip don va port don",
+    "classtype": null,
+    "contents": [],
+    "flow": null,
+    "flags": null,
+    "dsize": null
+  }
+}
+-- dòng 3/11 -----------------------------------------------------------------
+{
+  "file": "TEST/BT3/TC-04_header-parse/local.rules",
+  "line": 3,
+  "status": "valid",
+  "reason": null,
+  "rule": {
+    "order": 2,
+    "file": "TEST/BT3/TC-04_header-parse/local.rules",
+    "line": 3,
+    "action": "alert",
+    "protocol": "tcp",
+    "src_addr": {
+      "net": 167772160,
+      "prefix": 24
+    },
+    "src_ports": {
+      "low": 0,
+      "high": 65535,
+      "kind": "any"
+    },
+    "direction": "->",
+    "dst_addr": {
+      "net": 3232235776,
+      "prefix": 24
+    },
+    "dst_ports": {
+      "low": 80,
+      "high": 80,
+      "kind": "single"
+    },
+    "options": [
+      [
+        "msg",
+        "\"H3 CIDR /24 co bit host\""
+      ],
+      [
+        "sid",
+        "1000003"
+      ],
+      [
+        "rev",
+        "1"
+      ]
+    ],
+    "sid": 1000003,
+    "rev": 1,
+    "priority": null,
+    "msg": "H3 CIDR /24 co bit host",
+    "classtype": null,
+    "contents": [],
+    "flow": null,
+    "flags": null,
+    "dsize": null
+  }
+}
+-- dòng 4/11 -----------------------------------------------------------------
+{
+  "file": "TEST/BT3/TC-04_header-parse/local.rules",
+  "line": 4,
+  "status": "valid",
+  "reason": null,
+  "rule": {
+    "order": 3,
+    "file": "TEST/BT3/TC-04_header-parse/local.rules",
+    "line": 4,
+    "action": "alert",
+    "protocol": "tcp",
+    "src_addr": {
+      "net": 0,
+      "prefix": 0
+    },
+    "src_ports": {
+      "low": 0,
+      "high": 65535,
+      "kind": "any"
+    },
+    "direction": "->",
+    "dst_addr": {
+      "net": 0,
+      "prefix": 0
+    },
+    "dst_ports": {
+      "low": 80,
+      "high": 80,
+      "kind": "single"
+    },
+    "options": [
+      [
+        "msg",
+        "\"H4 CIDR /0\""
+      ],
+      [
+        "sid",
+        "1000004"
+      ],
+      [
+        "rev",
+        "1"
+      ]
+    ],
+    "sid": 1000004,
+    "rev": 1,
+    "priority": null,
+    "msg": "H4 CIDR /0",
+    "classtype": null,
+    "contents": [],
+    "flow": null,
+    "flags": null,
+    "dsize": null
+  }
+}
+-- dòng 5/11 -----------------------------------------------------------------
+{
+  "file": "TEST/BT3/TC-04_header-parse/local.rules",
+  "line": 5,
+  "status": "valid",
+  "reason": null,
+  "rule": {
+    "order": 4,
+    "file": "TEST/BT3/TC-04_header-parse/local.rules",
+    "line": 5,
+    "action": "alert",
+    "protocol": "tcp",
+    "src_addr": {
+      "net": 167772165,
+      "prefix": 32
+    },
+    "src_ports": {
+      "low": 0,
+      "high": 65535,
+      "kind": "any"
+    },
+    "direction": "->",
+    "dst_addr": {
+      "net": 3232235796,
+      "prefix": 32
+    },
+    "dst_ports": {
+      "low": 80,
+      "high": 80,
+      "kind": "single"
+    },
+    "options": [
+      [
+        "msg",
+        "\"H5 CIDR /32\""
+      ],
+      [
+        "sid",
+        "1000005"
+      ],
+      [
+        "rev",
+        "1"
+      ]
+    ],
+    "sid": 1000005,
+    "rev": 1,
+    "priority": null,
+    "msg": "H5 CIDR /32",
+    "classtype": null,
+    "contents": [],
+    "flow": null,
+    "flags": null,
+    "dsize": null
+  }
+}
+-- dòng 6/11 -----------------------------------------------------------------
+{
+  "file": "TEST/BT3/TC-04_header-parse/local.rules",
+  "line": 6,
+  "status": "valid",
+  "reason": null,
+  "rule": {
+    "order": 5,
+    "file": "TEST/BT3/TC-04_header-parse/local.rules",
+    "line": 6,
+    "action": "alert",
+    "protocol": "udp",
+    "src_addr": {
+      "net": 0,
+      "prefix": 0
+    },
+    "src_ports": {
+      "low": 53,
+      "high": 53,
+      "kind": "single"
+    },
+    "direction": "->",
+    "dst_addr": {
+      "net": 0,
+      "prefix": 0
+    },
+    "dst_ports": {
+      "low": 0,
+      "high": 65535,
+      "kind": "any"
+    },
+    "options": [
+      [
+        "msg",
+        "\"H6 UDP port nguon don\""
+      ],
+      [
+        "sid",
+        "1000006"
+      ],
+      [
+        "rev",
+        "1"
+      ]
+    ],
+    "sid": 1000006,
+    "rev": 1,
+    "priority": null,
+    "msg": "H6 UDP port nguon don",
+    "classtype": null,
+    "contents": [],
+    "flow": null,
+    "flags": null,
+    "dsize": null
+  }
+}
+-- dòng 7/11 -----------------------------------------------------------------
+{
+  "file": "TEST/BT3/TC-04_header-parse/local.rules",
+  "line": 7,
+  "status": "valid",
+  "reason": null,
+  "rule": {
+    "order": 6,
+    "file": "TEST/BT3/TC-04_header-parse/local.rules",
+    "line": 7,
+    "action": "alert",
+    "protocol": "tcp",
+    "src_addr": {
+      "net": 0,
+      "prefix": 0
+    },
+    "src_ports": {
+      "low": 1024,
+      "high": 2048,
+      "kind": "range"
+    },
+    "direction": "->",
+    "dst_addr": {
+      "net": 0,
+      "prefix": 0
+    },
+    "dst_ports": {
+      "low": 80,
+      "high": 80,
+      "kind": "single"
+    },
+    "options": [
+      [
+        "msg",
+        "\"H7 khoang port\""
+      ],
+      [
+        "sid",
+        "1000007"
+      ],
+      [
+        "rev",
+        "1"
+      ]
+    ],
+    "sid": 1000007,
+    "rev": 1,
+    "priority": null,
+    "msg": "H7 khoang port",
+    "classtype": null,
+    "contents": [],
+    "flow": null,
+    "flags": null,
+    "dsize": null
+  }
+}
+-- dòng 8/11 -----------------------------------------------------------------
+{
+  "file": "TEST/BT3/TC-04_header-parse/local.rules",
+  "line": 8,
+  "status": "valid",
+  "reason": null,
+  "rule": {
+    "order": 7,
+    "file": "TEST/BT3/TC-04_header-parse/local.rules",
+    "line": 8,
+    "action": "alert",
+    "protocol": "tcp",
+    "src_addr": {
+      "net": 0,
+      "prefix": 0
+    },
+    "src_ports": {
+      "low": 0,
+      "high": 1023,
+      "kind": "range"
+    },
+    "direction": "->",
+    "dst_addr": {
+      "net": 0,
+      "prefix": 0
+    },
+    "dst_ports": {
+      "low": 80,
+      "high": 80,
+      "kind": "single"
+    },
+    "options": [
+      [
+        "msg",
+        "\"H8 khoang port mo dau\""
+      ],
+      [
+        "sid",
+        "1000008"
+      ],
+      [
+        "rev",
+        "1"
+      ]
+    ],
+    "sid": 1000008,
+    "rev": 1,
+    "priority": null,
+    "msg": "H8 khoang port mo dau",
+    "classtype": null,
+    "contents": [],
+    "flow": null,
+    "flags": null,
+    "dsize": null
+  }
+}
+-- dòng 9/11 -----------------------------------------------------------------
+{
+  "file": "TEST/BT3/TC-04_header-parse/local.rules",
+  "line": 9,
+  "status": "valid",
+  "reason": null,
+  "rule": {
+    "order": 8,
+    "file": "TEST/BT3/TC-04_header-parse/local.rules",
+    "line": 9,
+    "action": "alert",
+    "protocol": "tcp",
+    "src_addr": {
+      "net": 0,
+      "prefix": 0
+    },
+    "src_ports": {
+      "low": 1024,
+      "high": 65535,
+      "kind": "range"
+    },
+    "direction": "->",
+    "dst_addr": {
+      "net": 0,
+      "prefix": 0
+    },
+    "dst_ports": {
+      "low": 80,
+      "high": 80,
+      "kind": "single"
+    },
+    "options": [
+      [
+        "msg",
+        "\"H9 khoang port mo cuoi\""
+      ],
+      [
+        "sid",
+        "1000009"
+      ],
+      [
+        "rev",
+        "1"
+      ]
+    ],
+    "sid": 1000009,
+    "rev": 1,
+    "priority": null,
+    "msg": "H9 khoang port mo cuoi",
+    "classtype": null,
+    "contents": [],
+    "flow": null,
+    "flags": null,
+    "dsize": null
+  }
+}
+-- dòng 10/11 ----------------------------------------------------------------
+{
+  "file": "TEST/BT3/TC-04_header-parse/local.rules",
+  "line": 10,
+  "status": "valid",
+  "reason": null,
+  "rule": {
+    "order": 9,
+    "file": "TEST/BT3/TC-04_header-parse/local.rules",
+    "line": 10,
+    "action": "alert",
+    "protocol": "tcp",
+    "src_addr": {
+      "net": 0,
+      "prefix": 0
+    },
+    "src_ports": {
+      "low": 0,
+      "high": 65535,
+      "kind": "any"
+    },
+    "direction": "<>",
+    "dst_addr": {
+      "net": 0,
+      "prefix": 0
+    },
+    "dst_ports": {
+      "low": 80,
+      "high": 80,
+      "kind": "single"
+    },
+    "options": [
+      [
+        "msg",
+        "\"H10 direction hai chieu\""
+      ],
+      [
+        "sid",
+        "1000010"
+      ],
+      [
+        "rev",
+        "1"
+      ]
+    ],
+    "sid": 1000010,
+    "rev": 1,
+    "priority": null,
+    "msg": "H10 direction hai chieu",
+    "classtype": null,
+    "contents": [],
+    "flow": null,
+    "flags": null,
+    "dsize": null
+  }
+}
+-- dòng 11/11 ----------------------------------------------------------------
+{
+  "file": "TEST/BT3/TC-04_header-parse/local.rules",
+  "line": 11,
+  "status": "valid",
+  "reason": null,
+  "rule": {
+    "order": 10,
+    "file": "TEST/BT3/TC-04_header-parse/local.rules",
+    "line": 11,
+    "action": "alert",
+    "protocol": "tcp",
+    "src_addr": {
+      "net": 0,
+      "prefix": 0
+    },
+    "src_ports": {
+      "low": 0,
+      "high": 65535,
+      "kind": "any"
+    },
+    "direction": "->",
+    "dst_addr": {
+      "net": 0,
+      "prefix": 0
+    },
+    "dst_ports": {
+      "low": 80,
+      "high": 80,
+      "kind": "single"
+    },
+    "options": [
+      [
+        "sid",
+        "1000011"
+      ]
+    ],
+    "sid": 1000011,
+    "rev": null,
+    "priority": null,
+    "msg": null,
+    "classtype": null,
+    "contents": [],
+    "flow": null,
+    "flags": null,
+    "dsize": null
+  }
+}
+
+[5] GHI CHÚ
+------------------------------------------------------------------------------
+Bản gốc một-dòng-một-bản-ghi nằm trong các tệp .jsonl cùng thư mục; mục
+KẾT QUẢ ở trên là chính các tệp đó in nhiều dòng, không sửa giá trị nào.
+Kịch bản, yêu cầu được kiểm chứng và điều kiện dừng: README.md cùng thư mục.
+Test case nhiều ca thì mục LỆNH CHẠY LẠI xếp theo tên tệp; thứ tự của lần chạy
+gốc đọc trong run.log.
+Tệp này do script ghép lại từ các tệp đã commit, nên sinh lại luôn ra kết quả
+giống từng byte:
+    python3 tests/tools/make_evidence.py TEST/BT3/TC-04_header-parse
+    python3 tests/tools/make_evidence.py --check TEST/BT3/TC-04_header-parse

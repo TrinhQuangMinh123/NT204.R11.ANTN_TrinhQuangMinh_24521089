@@ -1,0 +1,3 @@
+rules_config={"disabled_files":[],"disabled_sids":[],"files":["TEST/BT3/TC-04_header-parse/local.rules"]}
+rules_valid=11 rules_invalid=0 rules_unsupported=0 rules_disabled=0 rules_duplicate=0
+exit=0
