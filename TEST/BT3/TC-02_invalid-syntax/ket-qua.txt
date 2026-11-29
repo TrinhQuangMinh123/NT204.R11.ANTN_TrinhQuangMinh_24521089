@@ -1,0 +1,66 @@
+==============================================================================
+TEST CASE : TC-02_invalid-syntax
+BÀI TẬP   : BT3
+THƯ MỤC   : TEST/BT3/TC-02_invalid-syntax
+==============================================================================
+
+[1] LỆNH CHẠY LẠI
+------------------------------------------------------------------------------
+export HOST_UID=$(id -u) HOST_GID=$(id -g)
+TC=TEST/BT3/TC-02_invalid-syntax
+docker compose run --rm -T idps-offline sh -c "python main.py --check-rules --set rules.files=$TC/local.rules 2>&1" > /tmp/raw.log 2>&1; code=$?
+grep -v '^ *Container ' /tmp/raw.log > $TC/run.log; echo "exit=$code" >> $TC/run.log
+
+[2] ĐẦU VÀO
+------------------------------------------------------------------------------
+local.rules — 1348 byte  (md5 faa4f37003ad0928b6edf74bd0e0c728)
+alert tcp any any -> any 80 (msg:"L1 thieu ngoac dong"; content:"x"; sid:1000001;
+alert tcp any any -> any 80 (msg:"L2 thieu cham phay"; content:"x"; sid:1000002)
+alert tcp any any -> any 80 (msg:"L3 nhay khong dong; content:"x"; sid:1000003;)
+alert tcp any any -> any (msg:"L4 header 6 token"; content:"x"; sid:1000004;)
+alert tcp any any -> any 70000 (msg:"L5 port 70000"; content:"x"; sid:1000005;)
+alert tcp any any -> any 90:80 (msg:"L6 khoang port nguoc"; content:"x"; sid:1000006;)
+alert tcp any any <- any 80 (msg:"L7 direction"; content:"x"; sid:1000007;)
+alert tcp any any -> any 80 (msg:"L8 thieu sid"; content:"x";)
+alert tcp any any -> any 80 (msg:"L9 nocase mo coi"; nocase; content:"x"; sid:1000009;)
+alert tcp any any -> any 80 (msg:"L10 depth ngan"; content:"abcd"; depth:2; sid:1000010;)
+alert tcp any any -> any 80 (msg:"L11 offset va distance"; content:"a"; offset:1; distance:2; sid:1000011;)
+alert tcp any any -> any 80 (msg:"L12 hex le"; content:"|4|"; sid:1000012;)
+alert tcp any any -> any 80 (msg:"L13 flow mau thuan"; flow:to_server,to_client; sid:1000013;)
+alert tcp any any -> any 80 (msg:"L14 dsize nguoc"; dsize:5<>3; sid:1000014;)
+alert tcp any any -> any 80 (msg:"L15 rule hop le"; content:"GET"; sid:1000015; rev:1;)
+alert tcp any any -> any 80 (msg:"L16 nho ket thuc bang gach cheo"; content:"x"; sid:1000016;) \
+
+
+[3] CHƯƠNG TRÌNH IN RA (run.log, nguyên văn)
+------------------------------------------------------------------------------
+rule warning: TEST/BT3/TC-02_invalid-syntax/local.rules:1: invalid: thiếu ')' đóng danh sách option
+rule warning: TEST/BT3/TC-02_invalid-syntax/local.rules:2: invalid: option 'sid:1000002' thiếu ';'
+rule warning: TEST/BT3/TC-02_invalid-syntax/local.rules:3: invalid: dấu nháy kép không đóng
+rule warning: TEST/BT3/TC-02_invalid-syntax/local.rules:4: invalid: header cần 7 thành phần, nhận 6
+rule warning: TEST/BT3/TC-02_invalid-syntax/local.rules:5: invalid: port 70000 ngoài 0-65535
+rule warning: TEST/BT3/TC-02_invalid-syntax/local.rules:6: invalid: khoảng port ngược 90:80
+rule warning: TEST/BT3/TC-02_invalid-syntax/local.rules:7: invalid: direction '<-' (chỉ nhận '->' hoặc '<>')
+rule warning: TEST/BT3/TC-02_invalid-syntax/local.rules:8: invalid: thiếu sid
+rule warning: TEST/BT3/TC-02_invalid-syntax/local.rules:9: invalid: nocase đứng trước mọi content (option mồ côi)
+rule warning: TEST/BT3/TC-02_invalid-syntax/local.rules:10: invalid: depth 2 < độ dài content 4
+rule warning: TEST/BT3/TC-02_invalid-syntax/local.rules:11: invalid: trộn offset/depth với distance/within
+rule warning: TEST/BT3/TC-02_invalid-syntax/local.rules:12: invalid: content '|4|': đoạn hex |4| có số chữ số lẻ
+rule warning: TEST/BT3/TC-02_invalid-syntax/local.rules:13: invalid: flow có hai tham số mâu thuẫn to_server và to_client
+rule warning: TEST/BT3/TC-02_invalid-syntax/local.rules:14: invalid: dsize 5<>3: biên dưới 5 lớn hơn biên trên 3
+rule warning: TEST/BT3/TC-02_invalid-syntax/local.rules:16: invalid: rule chưa kết thúc
+rules_config={"disabled_files":[],"disabled_sids":[],"files":["TEST/BT3/TC-02_invalid-syntax/local.rules"]}
+rules_valid=1 rules_invalid=15 rules_unsupported=0 rules_disabled=0 rules_duplicate=0
+exit=0
+
+[4] GHI CHÚ
+------------------------------------------------------------------------------
+Bản gốc một-dòng-một-bản-ghi nằm trong các tệp .jsonl cùng thư mục; mục
+KẾT QUẢ ở trên là chính các tệp đó in nhiều dòng, không sửa giá trị nào.
+Kịch bản, yêu cầu được kiểm chứng và điều kiện dừng: README.md cùng thư mục.
+Test case nhiều ca thì mục LỆNH CHẠY LẠI xếp theo tên tệp; thứ tự của lần chạy
+gốc đọc trong run.log.
+Tệp này do script ghép lại từ các tệp đã commit, nên sinh lại luôn ra kết quả
+giống từng byte:
+    python3 tests/tools/make_evidence.py TEST/BT3/TC-02_invalid-syntax
+    python3 tests/tools/make_evidence.py --check TEST/BT3/TC-02_invalid-syntax

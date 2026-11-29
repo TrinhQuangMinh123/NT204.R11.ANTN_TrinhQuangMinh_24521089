@@ -1,0 +1,18 @@
+rule warning: TEST/BT3/TC-02_invalid-syntax/local.rules:1: invalid: thiếu ')' đóng danh sách option
+rule warning: TEST/BT3/TC-02_invalid-syntax/local.rules:2: invalid: option 'sid:1000002' thiếu ';'
+rule warning: TEST/BT3/TC-02_invalid-syntax/local.rules:3: invalid: dấu nháy kép không đóng
+rule warning: TEST/BT3/TC-02_invalid-syntax/local.rules:4: invalid: header cần 7 thành phần, nhận 6
+rule warning: TEST/BT3/TC-02_invalid-syntax/local.rules:5: invalid: port 70000 ngoài 0-65535
+rule warning: TEST/BT3/TC-02_invalid-syntax/local.rules:6: invalid: khoảng port ngược 90:80
+rule warning: TEST/BT3/TC-02_invalid-syntax/local.rules:7: invalid: direction '<-' (chỉ nhận '->' hoặc '<>')
+rule warning: TEST/BT3/TC-02_invalid-syntax/local.rules:8: invalid: thiếu sid
+rule warning: TEST/BT3/TC-02_invalid-syntax/local.rules:9: invalid: nocase đứng trước mọi content (option mồ côi)
+rule warning: TEST/BT3/TC-02_invalid-syntax/local.rules:10: invalid: depth 2 < độ dài content 4
+rule warning: TEST/BT3/TC-02_invalid-syntax/local.rules:11: invalid: trộn offset/depth với distance/within
+rule warning: TEST/BT3/TC-02_invalid-syntax/local.rules:12: invalid: content '|4|': đoạn hex |4| có số chữ số lẻ
+rule warning: TEST/BT3/TC-02_invalid-syntax/local.rules:13: invalid: flow có hai tham số mâu thuẫn to_server và to_client
+rule warning: TEST/BT3/TC-02_invalid-syntax/local.rules:14: invalid: dsize 5<>3: biên dưới 5 lớn hơn biên trên 3
+rule warning: TEST/BT3/TC-02_invalid-syntax/local.rules:16: invalid: rule chưa kết thúc
+rules_config={"disabled_files":[],"disabled_sids":[],"files":["TEST/BT3/TC-02_invalid-syntax/local.rules"]}
+rules_valid=1 rules_invalid=15 rules_unsupported=0 rules_disabled=0 rules_duplicate=0
+exit=0
