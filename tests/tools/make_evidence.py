@@ -32,6 +32,14 @@ PCAP (TC1–TC4 chỉ nạp rule bằng `--check-rules`). Khi đó mục LỆNH 
 được rule đã chạy ngay trong `ket-qua.txt`. Thư mục không có `*.rules` thì đầu ra
 không đổi một byte so với bài 1–2.
 
+**Bài 4 (có `run.sh`).** Thư mục có `run.sh` là test case của bài 4 và được xét TRƯỚC `*.rules`
+(TC-01 có cả `local.rules`). Lệnh không suy ra từ tệp có mặt nữa mà là chính `run.sh`, in nguyên văn
+ở mục [1]; ĐẦU VÀO thêm `config.json` (kèm md5). Đầu ra của bài 4 có thêm `alerts.jsonl`,
+`query*.jsonl` (nhãn "alert"), `report*.json` (in lại `indent=2`) và `report*.txt` (nguyên văn).
+`.jsonl` đọc bằng `backslashreplace` vì TC-03 cố ý chứa byte `\\xff\\xfe`: `read_text()` ném
+`UnicodeDecodeError`, còn `backslashreplace` in đúng chữ `\\xff\\xfe` mà README ghi. Thư mục không có
+`run.sh` thì `ket-qua.txt` không đổi một byte so với bài 1–3.
+
 Chạy:  python3 tests/tools/make_evidence.py                     # ghi lại cả 28 test case
        python3 tests/tools/make_evidence.py --check             # so, không ghi; lệch -> exit 1
        python3 tests/tools/make_evidence.py --check TEST/Bai-tap-02       # một bài tập
@@ -59,6 +67,9 @@ CASE_EXTRA_ARGS = {
 # nên nhãn thời gian và cổng nguồn của lần chạy sau sẽ khác (xem README của E2E-01).
 # Tên nhãn của bản ghi trong hai tệp mới của bài 3; tệp khác giữ nhãn "event".
 RECORD_KIND = {"detections.jsonl": "Detection Event", "rule-report.jsonl": "rule"}
+
+# Bài 4: nhãn theo tiền tố tên tệp (alerts.jsonl, query-sid.jsonl, ...).
+ALERT_PREFIXES = ("alerts", "query")
 
 NOT_REPRODUCIBLE = {"live.jsonl": "bắt trực tiếp trên interface, không sinh lại bằng --pcap"}
 
@@ -145,7 +156,7 @@ def command_block(case_dir: Path, plan) -> list:
 
 def records_block(path: Path, kind: str) -> list:
     """Nội dung một tệp JSON Lines, mỗi bản ghi in nhiều dòng cho dễ đọc."""
-    raw = path.read_text().splitlines()
+    raw = path.read_bytes().decode("utf-8", "backslashreplace").splitlines()
     out = [f"{path.name} — {len(raw)} dòng, mỗi dòng một {kind}"
            f"  (md5 {digest(path)})", ""]
     for index, line in enumerate(raw, start=1):
@@ -162,7 +173,78 @@ def records_block(path: Path, kind: str) -> list:
     return out
 
 
+def kind_of(path: Path) -> str:
+    """Nhãn bản ghi của một `.jsonl` trong test case bài 4."""
+    if path.name in RECORD_KIND:
+        return RECORD_KIND[path.name]
+    if path.name.startswith("flows"):
+        return "flow record"
+    if path.stem.startswith(ALERT_PREFIXES):
+        return "alert"
+    return "event"
+
+
+def render4(case_dir: Path) -> str:
+    """`ket-qua.txt` của test case bài 4 (thư mục có `run.sh`)."""
+    lines = [RULE,
+             f"TEST CASE : {case_dir.name}",
+             f"BÀI TẬP   : {case_dir.parent.name}",
+             f"THƯ MỤC   : {case_dir.as_posix()}",
+             RULE, "",
+             "[1] LỆNH CHẠY LẠI (run.sh, nguyên văn)", THIN]
+    lines += (case_dir / "run.sh").read_text().splitlines() + [""]
+
+    lines += ["[2] ĐẦU VÀO", THIN]
+    inputs = [case_dir / "config.json"] + rule_files(case_dir) + sorted(case_dir.glob("input*.pcap"))
+    for path in inputs:
+        if not path.exists():
+            continue
+        raw = path.read_bytes()
+        lines.append(f"{path.name} — {len(raw)} byte  (md5 {hashlib.md5(raw).hexdigest()})")
+        if path.suffix in (".json", ".rules"):
+            lines += raw.decode("utf-8", "backslashreplace").splitlines() + [""]
+    lines.append("")
+
+    section = 2
+    run_log = case_dir / "run.log"
+    if run_log.exists():
+        section += 1
+        lines += [f"[{section}] CHƯƠNG TRÌNH IN RA (run.log, nguyên văn)", THIN]
+        lines += run_log.read_text().splitlines() + [""]
+
+    for path in sorted(case_dir.glob("*.jsonl")):
+        section += 1
+        lines += [f"[{section}] KẾT QUẢ — {path.name}", THIN]
+        lines += records_block(path, kind_of(path)) + [""]
+
+    for path in sorted(case_dir.glob("report*.json")):
+        section += 1
+        raw = path.read_bytes()
+        lines += [f"[{section}] KẾT QUẢ — {path.name}  (md5 {hashlib.md5(raw).hexdigest()}, "
+                  "tệp gốc một dòng, in lại indent=2)", THIN]
+        lines += json.dumps(json.loads(raw), indent=2).splitlines() + [""]
+
+    for path in sorted(case_dir.glob("report*.txt")):
+        section += 1
+        lines += [f"[{section}] KẾT QUẢ — {path.name}  (nguyên văn)", THIN]
+        lines += path.read_text().splitlines() + [""]
+
+    section += 1
+    lines += [f"[{section}] GHI CHÚ", THIN,
+              "Bản gốc một-dòng-một-bản-ghi nằm trong các tệp .jsonl / .json cùng thư mục; mục",
+              "KẾT QUẢ ở trên là chính các tệp đó in nhiều dòng, không sửa giá trị nào.",
+              "Kịch bản, mong đợi tính tay trước khi chạy, thực tế và nhận xét: README.md cùng thư mục.",
+              "Tệp này do script ghép lại từ các tệp đã commit, nên sinh lại luôn ra kết quả",
+              "giống từng byte:",
+              f"    python3 tests/tools/make_evidence.py {case_dir.as_posix()}",
+              f"    python3 tests/tools/make_evidence.py --check {case_dir.as_posix()}",
+              ""]
+    return "\n".join(lines)
+
+
 def render(case_dir: Path) -> str:
+    if (case_dir / "run.sh").exists():
+        return render4(case_dir)
     plan = variants(case_dir)
     lines = [RULE,
              f"TEST CASE : {case_dir.name}",
@@ -230,13 +312,13 @@ def render(case_dir: Path) -> str:
 
 
 def is_case(path: Path) -> bool:
-    return any(path.glob("input*.pcap")) or any(path.glob("*.rules"))
+    return (path / "run.sh").exists() or any(path.glob("input*.pcap")) or any(path.glob("*.rules"))
 
 
 def case_dirs(targets) -> list:
     """Mọi thư mục test case nằm trong các đường dẫn đã cho.
 
-    Dấu hiệu của một test case là có `input*.pcap` hoặc `*.rules` (TC1–TC4 của
+    Dấu hiệu của một test case là có `run.sh`, `input*.pcap` hoặc `*.rules` (TC1–TC4 của
     bài 3 không có PCAP) — không phải tên thư mục, không phải độ sâu. Nhờ vậy cùng một lệnh nhận cả `TEST`, cả `TEST/Bai-tap-02`, cả
     một test case cụ thể, và thêm một bài tập nữa thì không phải sửa script.
     """
@@ -261,7 +343,7 @@ def main() -> int:
 
     cases = case_dirs(args.cases)
     if not cases:
-        print("không có thư mục test case nào (thư mục test case là thư mục có input*.pcap hoặc *.rules)",
+        print("không có thư mục test case nào (thư mục test case là thư mục có run.sh, input*.pcap hoặc *.rules)",
               file=sys.stderr)
         return 1
 
