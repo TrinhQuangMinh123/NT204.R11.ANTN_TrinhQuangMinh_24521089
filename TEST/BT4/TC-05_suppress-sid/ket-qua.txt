@@ -1,0 +1,182 @@
+==============================================================================
+TEST CASE : TC-05_suppress-sid
+BÀI TẬP   : BT4
+THƯ MỤC   : TEST/BT4/TC-05_suppress-sid
+==============================================================================
+
+[1] LỆNH CHẠY LẠI (run.sh, nguyên văn)
+------------------------------------------------------------------------------
+export HOST_UID=$(id -u) HOST_GID=$(id -g)
+TC=TEST/BT4/TC-05_suppress-sid
+run4() { raw=$(mktemp); docker compose run --rm -T idps-offline sh -c "python main.py $* --config $TC/config.json 2>&1" > $raw 2>&1; code=$?; grep -v '^ *Container ' $raw >> $TC/run.log; echo "exit=$code" >> $TC/run.log; rm -f $raw; }
+rm -f $TC/run.log $TC/alerts.jsonl
+run4 --alerts-from $TC/detections.jsonl
+
+[2] ĐẦU VÀO
+------------------------------------------------------------------------------
+config.json — 178 byte  (md5 31adf00da9ac7307613e1b9e88b0c0c0)
+{"alert": {"enabled": true, "storage_path": "TEST/BT4/TC-05_suppress-sid/alerts.jsonl", "min_severity": "MEDIUM", "suppress_sids": [1000001], "suppress_src_ips": ["192.0.2.9"]}}
+
+
+[3] CHƯƠNG TRÌNH IN RA (run.log, nguyên văn)
+------------------------------------------------------------------------------
+alert_config={"alert.aggregation_enabled":true,"alert.aggregation_window":60,"alert.brief_path":"","alert.default_severity":"MEDIUM","alert.enabled":true,"alert.min_severity":"MEDIUM","alert.severity_map":{"1":"CRITICAL","2":"HIGH","3":"MEDIUM","4":"LOW"},"alert.storage_path":"TEST/BT4/TC-05_suppress-sid/alerts.jsonl","alert.storage_type":"jsonl","alert.suppress_dst_ips":[],"alert.suppress_sids":[1000001],"alert.suppress_src_ips":["192.0.2.9"],"report.time_bucket":"hour","report.top_n":10}
+[A000001] CRITICAL sid=1000002 "ALERT TEST" 192.0.2.2:40000 -> 198.51.100.1:80 TCP/HTTP count=1
+alert_in=5 alert_rejected=0 alert_partial=0 alert_suppressed=3 alert_below_severity=1 alert_errors=0 alert_accepted=1 alerts_created=1 alerts_stored=1 alert_write_errors=0
+exit=0
+
+[4] KẾT QUẢ — alerts.jsonl
+------------------------------------------------------------------------------
+alerts.jsonl — 1 dòng, mỗi dòng một alert  (md5 c68025b9089620859a63cffcd358c465)
+
+-- dòng 1/1 ------------------------------------------------------------------
+{
+  "alert_id": "A000001",
+  "schema_version": 1,
+  "status": "complete",
+  "issues": [],
+  "timestamp": "2026-11-15T08:00:03.000000Z",
+  "first_seen": "2026-11-15T08:00:03.000000Z",
+  "last_seen": "2026-11-15T08:00:03.000000Z",
+  "count": 1,
+  "first_packet_id": 4,
+  "last_packet_id": 4,
+  "sid": 1000002,
+  "rev": 1,
+  "message": "ALERT TEST",
+  "priority": 1,
+  "severity": "CRITICAL",
+  "classtype": "test-class",
+  "src_ip": "192.0.2.2",
+  "src_port": 40000,
+  "dst_ip": "198.51.100.1",
+  "dst_port": 80,
+  "protocol": "TCP",
+  "application_protocol": "HTTP",
+  "flow_id": 1
+}
+
+[5] KẾT QUẢ — detections.jsonl
+------------------------------------------------------------------------------
+detections.jsonl — 5 dòng, mỗi dòng một Detection Event  (md5 b0d02c758cbf9278f342d8ce12977236)
+
+-- dòng 1/5 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "timestamp": "2026-11-15T08:00:00.000000Z",
+  "packet_id": 1,
+  "sid": 1000001,
+  "rev": 1,
+  "msg": "ALERT TEST",
+  "priority": 1,
+  "classtype": "test-class",
+  "src_ip": "192.0.2.1",
+  "src_port": 40000,
+  "dst_ip": "198.51.100.1",
+  "dst_port": 80,
+  "protocol": "TCP",
+  "application_protocol": "HTTP",
+  "flow_id": 1,
+  "match": {
+    "contents": [],
+    "options": []
+  }
+}
+-- dòng 2/5 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "timestamp": "2026-11-15T08:00:01.000000Z",
+  "packet_id": 2,
+  "sid": 1000001,
+  "rev": 1,
+  "msg": "ALERT TEST",
+  "priority": 4,
+  "classtype": "test-class",
+  "src_ip": "192.0.2.1",
+  "src_port": 40000,
+  "dst_ip": "198.51.100.1",
+  "dst_port": 80,
+  "protocol": "TCP",
+  "application_protocol": "HTTP",
+  "flow_id": 1,
+  "match": {
+    "contents": [],
+    "options": []
+  }
+}
+-- dòng 3/5 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "timestamp": "2026-11-15T08:00:02.000000Z",
+  "packet_id": 3,
+  "sid": 1000002,
+  "rev": 1,
+  "msg": "ALERT TEST",
+  "priority": 1,
+  "classtype": "test-class",
+  "src_ip": "192.0.2.9",
+  "src_port": 40000,
+  "dst_ip": "198.51.100.1",
+  "dst_port": 80,
+  "protocol": "TCP",
+  "application_protocol": "HTTP",
+  "flow_id": 1,
+  "match": {
+    "contents": [],
+    "options": []
+  }
+}
+-- dòng 4/5 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "timestamp": "2026-11-15T08:00:03.000000Z",
+  "packet_id": 4,
+  "sid": 1000002,
+  "rev": 1,
+  "msg": "ALERT TEST",
+  "priority": 1,
+  "classtype": "test-class",
+  "src_ip": "192.0.2.2",
+  "src_port": 40000,
+  "dst_ip": "198.51.100.1",
+  "dst_port": 80,
+  "protocol": "TCP",
+  "application_protocol": "HTTP",
+  "flow_id": 1,
+  "match": {
+    "contents": [],
+    "options": []
+  }
+}
+-- dòng 5/5 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "timestamp": "2026-11-15T08:00:04.000000Z",
+  "packet_id": 5,
+  "sid": 1000003,
+  "rev": 1,
+  "msg": "ALERT TEST",
+  "priority": 4,
+  "classtype": "test-class",
+  "src_ip": "192.0.2.3",
+  "src_port": 40000,
+  "dst_ip": "198.51.100.1",
+  "dst_port": 80,
+  "protocol": "TCP",
+  "application_protocol": "HTTP",
+  "flow_id": 1,
+  "match": {
+    "contents": [],
+    "options": []
+  }
+}
+
+[6] GHI CHÚ
+------------------------------------------------------------------------------
+Bản gốc một-dòng-một-bản-ghi nằm trong các tệp .jsonl / .json cùng thư mục; mục
+KẾT QUẢ ở trên là chính các tệp đó in nhiều dòng, không sửa giá trị nào.
+Kịch bản, mong đợi tính tay trước khi chạy, thực tế và nhận xét: README.md cùng thư mục.
+Tệp này do script ghép lại từ các tệp đã commit, nên sinh lại luôn ra kết quả
+giống từng byte:
+    python3 tests/tools/make_evidence.py TEST/BT4/TC-05_suppress-sid
+    python3 tests/tools/make_evidence.py --check TEST/BT4/TC-05_suppress-sid

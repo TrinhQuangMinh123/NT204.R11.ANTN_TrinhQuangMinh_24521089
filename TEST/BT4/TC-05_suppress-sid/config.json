@@ -1,0 +1,1 @@
+{"alert": {"enabled": true, "storage_path": "TEST/BT4/TC-05_suppress-sid/alerts.jsonl", "min_severity": "MEDIUM", "suppress_sids": [1000001], "suppress_src_ips": ["192.0.2.9"]}}
