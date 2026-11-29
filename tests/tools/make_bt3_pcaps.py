@@ -143,6 +143,30 @@ def tc11():
     return [("get-decoy", ethernet(ip(IP_ATTACKER, IP_VICTIM, segment)), 0)]
 
 
+def tc12():
+    """TC-12 flags và dsize: 6 gói TCP rồi 1 gói UDP, id 1-7. 1 SYN, 2 SYN-ACK, 3 ACK, 4 PSH-ACK 10 byte,
+    5 PSH-ACK 20 byte, 6 FIN-ACK (đều client -> server trừ gói 2), 7 UDP 5 byte tới :53. Độ dài 10 và 20 đặt ở
+    đúng hai biên của `dsize:10<>20`."""
+    c, s = CLIENT_ISN, SERVER_ISN
+    ten, twenty = b"0123456789", b"abcdefghijklmnopqrst"
+
+    def to_server(flags, payload, seq, ack):
+        segment = tcp(payload, sport=CLIENT_PORT, dport=SERVER_PORT, flags=flags, seq=seq, ack=ack)
+        return ethernet(ip(IP_ATTACKER, IP_VICTIM, segment))
+
+    synack = tcp(b"", sport=SERVER_PORT, dport=CLIENT_PORT, flags=SYN_ACK, seq=s, ack=c + 1)
+    datagram = udp(b"abcde", sport=CLIENT_PORT + 1, dport=53)
+    return [
+        ("syn", to_server(SYN, b"", c, 0), 0),
+        ("syn-ack", ethernet(ip(IP_VICTIM, IP_ATTACKER, synack)), 0),
+        ("ack", to_server(ACK, b"", c + 1, s + 1), 0),
+        ("data-10", to_server(PSH_ACK, ten, c + 1, s + 1), 0),
+        ("data-20", to_server(PSH_ACK, twenty, c + 11, s + 1), 0),
+        ("fin-ack", to_server(FIN_ACK, b"", c + 31, s + 1), 0),
+        ("udp-5", ethernet(ip(IP_ATTACKER, IP_VICTIM, datagram, PROTO_UDP)), 0),
+    ]
+
+
 # Tên thư mục -> (hàm dựng). Thêm TC mới = thêm một dòng.
 CASES = {
     "TC-05": ("TC-05_direction", tc05),
@@ -152,6 +176,7 @@ CASES = {
     "TC-09": ("TC-09_nocase", tc09),
     "TC-10": ("TC-10_offset-depth", tc10),
     "TC-11": ("TC-11_distance-within", tc11),
+    "TC-12": ("TC-12_flags-dsize", tc12),
 }
 
 

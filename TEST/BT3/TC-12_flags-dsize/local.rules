@@ -1,0 +1,7 @@
+alert tcp any any -> any any (msg:"R1 SYN rong"; flags:S; dsize:0; sid:1000001; rev:1;)
+alert tcp any any -> any any (msg:"R2 co ACK (+A)"; flags:+A; sid:1000002; rev:1;)
+alert tcp any any -> any any (msg:"R3 dung SYN+ACK"; flags:SA; sid:1000003; rev:1;)
+alert tcp any any -> any any (msg:"R4 dsize nho hon 10"; dsize:<10; sid:1000004; rev:1;)
+alert tcp any any -> any any (msg:"R5 dsize lon hon 15"; dsize:>15; sid:1000005; rev:1;)
+alert tcp any any -> any any (msg:"R6 dsize 10<>20 bien bao gom"; dsize:10<>20; sid:1000006; rev:1;)
+alert udp any any -> any any (msg:"R7 udp flags S (khong khop)"; flags:S; sid:1000007; rev:1;)
