@@ -1,0 +1,3 @@
+{"alert": {"enabled": true, "storage_path": "TEST/BT4/TC-02_severity-map/alerts.jsonl",
+           "severity_map": {"1": "CRITICAL", "2": "CRITICAL", "3": "HIGH", "4": "MEDIUM"},
+           "default_severity": "LOW"}}
