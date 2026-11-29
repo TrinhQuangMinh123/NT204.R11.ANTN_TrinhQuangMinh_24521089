@@ -98,3 +98,21 @@ def test_process_is_independent():
         if any(is_under(name, prefix) for prefix in forbidden)
     ]
     assert bad == [], "idps/process/ chỉ được phụ thuộc idps/core/"
+
+
+def test_detect_is_independent():
+    """Bài 3: idps/detect/ chỉ được phụ thuộc idps/core/ (và thư viện chuẩn).
+
+    Tầng phát hiện chỉ nhận event chuẩn hoá + flow context (dict thuần) nên
+    không được import scapy, capture, decode, process hay output. Cấu hình,
+    sink ghi tệp và FlowTracker.flow_context được main.py tiêm vào.
+    """
+    forbidden = ("scapy", "idps.capture", "idps.decode", "idps.process", "idps.output")
+    bad = [
+        f"{p.relative_to(ROOT)}: {name}"
+        for p in source_files()
+        if is_in(p, "detect")
+        for name in imported_modules(p)
+        if any(is_under(name, prefix) for prefix in forbidden)
+    ]
+    assert bad == [], "idps/detect/ chỉ được phụ thuộc idps/core/"
