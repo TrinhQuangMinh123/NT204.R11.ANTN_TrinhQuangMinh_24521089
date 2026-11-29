@@ -1,0 +1,9 @@
+{"schema_version":1,"timestamp":"2026-11-15T08:00:00.000000Z","packet_id":1,"sid":1000001,"rev":1,"msg":"ALERT TEST","priority":1,"classtype":"test-class","src_ip":"192.0.2.1","src_port":40000,"dst_ip":"198.51.100.1","dst_port":80,"protocol":"TCP","application_protocol":"HTTP","flow_id":1,"match":{"contents":[],"options":[]}}
+this is not json
+[1,2]
+{"schema_version":1,"timestamp":"2026-11-15T08:00:03.000000Z","packet_id":4,"rev":1,"msg":"ALERT TEST","priority":1,"classtype":"test-class","src_ip":"192.0.2.1","src_port":40000,"dst_ip":"198.51.100.1","dst_port":80,"protocol":"TCP","application_protocol":"HTTP","flow_id":1,"match":{"contents":[],"options":[]}}
+{"schema_version":1,"timestamp":"not-a-time","packet_id":5,"sid":1000004,"rev":1,"msg":"ALERT TEST","priority":1,"classtype":"test-class","src_ip":"192.0.2.4","src_port":40000,"dst_ip":"198.51.100.1","dst_port":80,"protocol":"TCP","application_protocol":"HTTP","flow_id":1,"match":{"contents":[],"options":[]}}
+{"schema_version":2,"timestamp":"2026-11-15T08:00:05.000000Z","packet_id":6,"sid":1000005,"rev":1,"msg":"ALERT TEST","priority":1,"classtype":"test-class","src_ip":"192.0.2.5","src_port":40000,"dst_ip":"198.51.100.1","dst_port":80,"protocol":"TCP","application_protocol":"HTTP","flow_id":1,"match":{"contents":[],"options":[]}}
+{"schema_version":1,"timestamp":"2026-11-15T08:00:06.000000Z","packet_id":7,"sid":1000002,"rev":1,"priority":2,"classtype":"test-class","src_ip":"192.0.2.2","src_port":40000,"dst_ip":"198.51.100.1","dst_port":80,"protocol":"TCP","application_protocol":"HTTP","flow_id":1,"match":{"contents":[],"options":[]}}
+{"schema_version":1,"timestamp":"2026-11-15T08:00:07.000000Z","packet_id":8,"sid":1000003,"rev":1,"msg":"ALERT TEST","priority":3,"classtype":"test-class","src_ip":"192.0.2.3","src_port":"x","dst_ip":"198.51.100.1","dst_port":80,"protocol":"TCP","application_protocol":"HTTP","flow_id":1,"match":{"contents":[],"options":[]}}
+ÿþ
