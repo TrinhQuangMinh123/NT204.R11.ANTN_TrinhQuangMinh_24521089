@@ -1,0 +1,1 @@
+{"alert": {"enabled": true, "storage_path": "TEST/BT4/TC-12_report-top-n/alerts.jsonl"}, "report": {"top_n": 3}}
