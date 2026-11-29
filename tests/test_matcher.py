@@ -575,3 +575,84 @@ def test_property_16_flags_and_dsize_follow_formula():
                       "range": (f"{a}<>{b}", a <= n <= b)}[op]
         rule = mk(f"alert tcp any any -> any any (dsize:{text}; sid:1;)")
         assert (match(rule, tcp_event(["ACK"], n), {}) is not None) == want, (text, n)
+
+
+# ---- 5.6 Property 15: content so với bộ tham chiếu vét cạn
+
+def ref_window_ok(spec, prev_end, i, n, length):
+    """Công thức cửa sổ của design viết thẳng thành bất đẳng thức trên một vị trí i."""
+    if spec["rel"]:
+        base = prev_end + (spec["distance"] or 0)
+        stop = base + spec["within"] if spec["within"] is not None else length
+    else:
+        base = spec["offset"] or 0
+        stop = base + spec["depth"] if spec["depth"] is not None else length
+    return i >= max(0, base) and i + n <= min(stop, length) and i < length
+
+
+def ref_all_solutions(specs, payload, k=0, prev_end=0):
+    """Mọi bộ vị trí thoả; thử MỌI i trong 0..L-n, so từng byte, không dùng find/ghi nhớ."""
+    if k == len(specs):
+        yield ()
+        return
+    spec = specs[k]
+    pat = spec["pattern"]
+    for i in range(len(payload) - len(pat) + 1):
+        piece = payload[i:i + len(pat)]
+        same = piece.lower() == pat.lower() if spec["nocase"] else piece == pat
+        if same and ref_window_ok(spec, prev_end, i, len(pat), len(payload)):
+            for rest in ref_all_solutions(specs, payload, k + 1, i + len(pat)):
+                yield (i,) + rest
+
+
+def random_content(rng, payload, relative):
+    if payload and rng.random() < 0.6:                 # lấy mẫu từ payload để có nhiều ca khớp
+        a = rng.randrange(len(payload))
+        pat = payload[a:a + rng.randint(1, 3)]
+        if rng.random() < 0.3:
+            pat = pat.swapcase()
+    else:
+        pat = bytes(rng.choice(b"abAB") for _ in range(rng.randint(1, 3)))
+    spec = {"pattern": pat, "nocase": rng.random() < 0.4, "rel": relative, "offset": None,
+            "depth": None, "distance": None, "within": None}
+    if relative:
+        if rng.random() < 0.7:
+            spec["distance"] = rng.randint(-4, 8)
+        if rng.random() < 0.6:
+            spec["within"] = rng.randint(len(pat), 12)
+        if spec["distance"] is None and spec["within"] is None:
+            spec["distance"] = 0
+    else:
+        if rng.random() < 0.5:
+            spec["offset"] = rng.randint(-6, len(payload) + 3)
+        if rng.random() < 0.5:
+            spec["depth"] = rng.randint(len(pat), 12)
+    return spec
+
+
+def content_text(spec):
+    text = f'content:"{spec["pattern"].decode()}";' + (" nocase;" if spec["nocase"] else "")
+    for key in ("offset", "depth", "distance", "within"):
+        if spec[key] is not None:
+            text += f" {key}:{spec[key]};"
+    return text
+
+
+def test_property_15_content_equals_brute_force():
+    rng = random.Random(15)
+    matched = 0
+    for _ in range(2000):
+        payload = bytes(rng.choice(b"abAB") for _ in range(rng.choice([0, 1, 2, 5, 10, 20, 30, 64])))
+        relative = rng.random() < 0.5                  # parser cấm trộn offset/depth với distance/within
+        specs = [random_content(rng, payload, relative) for _ in range(rng.randint(1, 4))]
+        rule = mk("alert tcp any any -> any any (" + " ".join(content_text(s) for s in specs) + " sid:1;)")
+        solutions = list(ref_all_solutions(specs, payload))
+        result = match(rule, view(payload=payload), {})
+        assert (result is not None) == bool(solutions), (payload, specs)
+        if solutions:
+            matched += 1
+            got = tuple(h.offset for h in result.contents)
+            assert got == min(solutions), (payload, specs)       # lời giải trái nhất
+            for h, spec in zip(result.contents, specs):
+                assert h.end == h.offset + len(spec["pattern"]) and h.data == payload[h.offset:h.end]
+    assert 200 < matched < 1800                        # cả hai nhánh đều được thử
