@@ -1,6 +1,12 @@
 """Bài 4 — Report (tasks 5.1-5.4): idps/report/stats.py, idps/report/render.py."""
+import json
+import random
+from collections import Counter
+from datetime import datetime, timedelta, timezone
+
 from idps.alert.aggregate import ALERT_KEYS
-from idps.alert.timefmt import parse_ts
+from idps.alert.store import read_alerts
+from idps.alert.timefmt import format_ts, parse_ts
 from idps.report.render import _SECTIONS as SECTIONS, render_text
 from idps.report.stats import build_report
 
@@ -210,3 +216,158 @@ def test_render_empty_report():
         "  1. CRITICAL  alerts=0  events=0", "  2. HIGH  alerts=0  events=0",
         "  3. MEDIUM  alerts=0  events=0", "  4. LOW  alerts=0  events=0"]
     assert lines.count("  (none)") == 7
+
+
+# --- 5.4 property tests (P14, P15, P16) -----------------------------------------
+
+_BASE = datetime(2026, 11, 15, 8, 0, 0, tzinfo=timezone.utc)
+_LEVELS = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
+
+
+def random_alerts(rng, n):
+    """Alert ngẫu nhiên; ít giá trị mỗi trường để các nhóm trùng/hoà nhau thường xuyên."""
+    alerts = []
+    for i in range(1, n + 1):
+        when = _BASE + timedelta(seconds=rng.randrange(0, 4 * 3600))
+        alerts.append(mk(
+            i, format_ts(when), sid=rng.choice((1000001, 1000002, 1000003, 1000004)),
+            severity=rng.choice(_LEVELS), count=rng.randint(1, 5),
+            src="10.0.0.%d" % rng.randint(1, 4), dst="10.0.1.%d" % rng.randint(1, 4),
+            classtype=rng.choice((None, "a", "b", "c")),
+            protocol=rng.choice((None, "TCP", "UDP")), app=rng.choice((None, "HTTP", "DNS"))))
+    rng.shuffle(alerts)                       # thứ tự trong kho không được ảnh hưởng kết quả
+    return alerts
+
+
+def random_period(rng):
+    def pick():
+        if rng.random() < 0.3:
+            return None
+        return _BASE + timedelta(seconds=rng.randrange(-600, 4 * 3600 + 600))
+    frm, to = pick(), pick()
+    if frm is not None and to is not None and frm > to:
+        frm, to = to, frm
+    return frm, to
+
+
+def tally(rows, key):
+    """Tính lại bằng Counter, độc lập với stats.py: key -> (alerts, events)."""
+    alerts, events = Counter(), Counter()
+    for a in rows:
+        alerts[key(a)] += 1
+        events[key(a)] += a["count"]
+    return {k: (alerts[k], events[k]) for k in alerts}
+
+
+def ranked(table):
+    return sorted(table.items(), key=lambda kv: (-kv[1][0], -kv[1][1], "" if kv[0] is None else kv[0]))
+
+
+def test_property_14_stats_equal_recount_from_store():
+    rng = random.Random(1414)
+    for _ in range(200):
+        alerts = random_alerts(rng, rng.randint(0, 40))
+        frm, to = random_period(rng)
+        top_n, bucket = rng.randint(1, 5), rng.choice(("hour", "minute"))
+        r = build_report(alerts, 0, "s", frm, to, top_n, bucket)
+        inside = [a for a in alerts
+                  if (frm is None or parse_ts(a["first_seen"]) >= frm)
+                  and (to is None or parse_ts(a["first_seen"]) <= to)]
+        assert r["summary"] == {"total_alerts": len(inside),
+                                "total_events": sum(a["count"] for a in inside)}
+        by_sev = tally(inside, lambda a: a["severity"])
+        assert pairs(r["severity"], "severity") == [(lv, *by_sev.get(lv, (0, 0))) for lv in _LEVELS]
+        width = 13 if bucket == "hour" else 16
+        suffix = ":00Z" if bucket == "hour" else "Z"
+        by_time = tally(inside, lambda a: a["first_seen"][:width] + suffix)
+        assert pairs(r["timeline"], "bucket") == [(k, *v) for k, v in sorted(by_time.items())]
+        for field, top_field, name, attr in (
+                ("by_sid", "top_sid", "sid", "sid"),
+                ("by_classtype", "top_classtype", "classtype", "classtype"),
+                (None, "top_src_ip", "ip", "src_ip"), (None, "top_dst_ip", "ip", "dst_ip"),
+                ("by_protocol", None, "protocol", "protocol"),
+                ("by_application_protocol", None, "application_protocol", "application_protocol")):
+            expected = [(k, *v) for k, v in ranked(tally(inside, lambda a: a[attr]))]
+            if field:
+                assert pairs(r[field], name) == expected
+                # tổng mỗi nhóm đầy đủ bằng total_* (11.9)
+                assert sum(x[1] for x in expected) == len(inside)
+                assert sum(x[2] for x in expected) == r["summary"]["total_events"]
+            if top_field:
+                assert pairs(r[top_field], name) == expected[:top_n]
+        assert sum(b["alerts"] for b in r["timeline"]) == len(inside)
+        assert sum(b["events"] for b in r["severity"]) == r["summary"]["total_events"]
+
+
+def section_rows(text):
+    """Văn bản -> {tiêu đề: [(khoá, alerts, events)]}, đọc ngược từ chính các dòng in ra."""
+    out, current = {}, None
+    for line in text.splitlines():
+        if line.startswith("["):
+            current = line[1:-1]
+            out[current] = []
+        elif current and line.startswith("  ") and "(none)" not in line:
+            head, _, tail = line.strip().partition(". ")
+            key, alerts, events = tail.rsplit("  ", 2)
+            assert head == str(len(out[current]) + 1)
+            out[current].append((key, int(alerts.split("=")[1]), int(events.split("=")[1])))
+    return out
+
+
+def test_property_15_text_numbers_equal_json_numbers():
+    rng = random.Random(1515)
+    titles = {"severity": "Severity", "top_sid": "Top %d SID", "top_classtype": "Top %d classtype",
+              "top_src_ip": "Top %d source IP", "top_dst_ip": "Top %d destination IP",
+              "by_protocol": "Protocol", "by_application_protocol": "Application protocol"}
+    for _ in range(100):
+        frm, to = random_period(rng)
+        top_n, bucket = rng.randint(1, 4), rng.choice(("hour", "minute"))
+        r = build_report(random_alerts(rng, rng.randint(0, 30)), rng.randint(0, 3), "dir/a.jsonl",
+                         frm, to, top_n, bucket)
+        text = render_text(r)
+        rows = section_rows(text)
+        names = {"severity": "severity", "top_sid": "sid", "top_classtype": "classtype",
+                 "top_src_ip": "ip", "top_dst_ip": "ip", "by_protocol": "protocol",
+                 "by_application_protocol": "application_protocol"}
+        for field, title in titles.items():
+            title = title % top_n if "%d" in title else title
+            assert rows[title] == [("-" if x[names[field]] is None else str(x[names[field]]),
+                                    x["alerts"], x["events"]) for x in r[field]]
+        assert rows["Alerts per " + bucket] == [(b["bucket"], b["alerts"], b["events"])
+                                                for b in r["timeline"]]
+        sev = {x["severity"]: x["alerts"] for x in r["severity"]}
+        total = r["summary"]
+        assert ("Total alerts: %d | Events: %d | Critical: %d | High: %d | Medium: %d | Low: %d"
+                % (total["total_alerts"], total["total_events"], sev["CRITICAL"], sev["HIGH"],
+                   sev["MEDIUM"], sev["LOW"])) in text
+        assert "Source: dir/a.jsonl (skipped records: %d)" % r["source"]["skipped_records"] in text
+        assert "Period: %s -> %s" % (r["period"]["from"] or "*", r["period"]["to"] or "*") in text
+
+
+def test_property_16_deterministic_and_empty_is_valid(tmp_path):
+    rng = random.Random(1616)
+    store = tmp_path / "alerts.jsonl"
+    for _ in range(50):
+        alerts = random_alerts(rng, rng.randint(0, 25))
+        store.write_text("".join(json.dumps(a, separators=(",", ":")) + "\n" for a in alerts))
+        before = store.read_bytes()
+        frm, to = random_period(rng)
+        outputs = []
+        for _run in range(2):
+            loaded, skipped = read_alerts(str(store), lambda message: None)
+            r = build_report(loaded, skipped, str(store), frm, to, 10, "hour")
+            outputs.append((json.dumps(r, ensure_ascii=True, separators=(",", ":")),
+                            render_text(r)))
+        assert outputs[0] == outputs[1]
+        assert store.read_bytes() == before                       # chỉ đọc
+    far = parse_ts("2030-01-01")
+    for source in ([], random_alerts(rng, 10), read_alerts(str(tmp_path / "none.jsonl"),
+                                                           lambda m: None)[0]):
+        r = build_report(source, 0, "x", far if source else None, None, 10, "hour")
+        assert r["summary"] == {"total_alerts": 0, "total_events": 0}
+        assert [x["alerts"] for x in r["severity"]] == [0, 0, 0, 0]
+        assert all(r[k] == [] for k in ("by_sid", "top_sid", "by_classtype", "top_classtype",
+                                        "top_src_ip", "top_dst_ip", "by_protocol",
+                                        "by_application_protocol", "timeline"))
+        text = render_text(r)
+        assert text.count("(none)") == 7 and "Top SID: - | Top source: -" in text
