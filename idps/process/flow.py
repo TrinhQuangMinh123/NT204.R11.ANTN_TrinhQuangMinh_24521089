@@ -362,8 +362,10 @@ class FlowTracker(Stage):
         self._next_flow_id = 1
         self.clock_usec = 0                  # "bây giờ" = timestamp packet, đơn điệu tăng
         self.closed_by_reason = {}           # close_reason -> số flow (dòng thống kê)
+        self._last_context = None            # (packet_id, snapshot) của packet vừa xử lý
 
     def process(self, event):
+        self._last_context = None            # packet này chưa có flow cho tới khi gán xong
         src, dst, protocol, problem = _endpoints(event)
         if problem:
             event["flow"]["flow_id"] = None
@@ -389,7 +391,31 @@ class FlowTracker(Stage):
         event["flow"]["direction"] = direction
         event["flow"]["state"] = flow.state     # trạng thái SAU khi tính packet này
         self._observe_mail(flow, event, direction)
+        # Chụp SAU flow.update nên hai bộ đếm đã tính packet hiện tại (ADR-30).
+        self._last_context = (event.get("packet_id"), {
+            "flow_id": flow.flow_id,
+            "direction": direction,
+            "state": flow.state,
+            "forward_packet_count": flow.direction_packets["forward"],
+            "backward_packet_count": flow.direction_packets["backward"],
+        })
         return True
+
+    def flow_context(self, event):
+        """Flow context của `event` cho tầng phát hiện, hoặc None (design §Flow context).
+
+        Chỉ đọc, không đổi event (ADR-30: event giữ schema v2). Trả snapshot của
+        packet vừa qua `process` khi `packet_id` trùng; khác (event bị chặn trước
+        FlowTracker, thiếu 5-tuple, hay chưa xử lý) thì None. Trả BẢN SAO để bên
+        gọi sửa dict không làm hỏng lần gọi sau.
+        """
+        packet_id = event.get("packet_id")
+        if self._last_context is None or packet_id is None:
+            return None
+        last_id, snapshot = self._last_context
+        if last_id != packet_id:
+            return None
+        return dict(snapshot)
 
     @property
     def flows_created(self):

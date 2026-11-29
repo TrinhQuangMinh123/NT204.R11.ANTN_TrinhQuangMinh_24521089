@@ -788,3 +788,85 @@ def test_total_budget_stops_largest_buffer_first():
     assert records[5001]["packet_count"] == 3            # DATA + 354 + 1 packet nội dung
     assert records[5002]["packet_count"] == records[5003]["packet_count"] == 4
     assert "reassembly_total_limit=100" not in records[5002]["reasons"]
+
+
+# --- flow_context (bài 3, ADR-30) -------------------------------------------
+
+def test_flow_context_udp_query_then_response():
+    tracker = FlowTracker(CFG)
+    query = udp_event(A, 40000, B, 53)
+    query["packet_id"] = 1
+    response = udp_event(B, 53, A, 40000)
+    response["packet_id"] = 2
+    tracker.process(query)
+    ctx = tracker.flow_context(query)
+    assert (ctx["forward_packet_count"], ctx["backward_packet_count"]) == (1, 0)
+    assert ctx["direction"] == "forward" and ctx["state"] == "ACTIVE"
+    assert ctx["flow_id"] == query["flow"]["flow_id"]
+    tracker.process(response)
+    ctx = tracker.flow_context(response)
+    assert (ctx["forward_packet_count"], ctx["backward_packet_count"]) == (1, 1)
+    assert ctx["direction"] == "backward"
+
+
+def test_flow_context_other_packet_id_is_none():
+    tracker = FlowTracker(CFG)
+    event = udp_event(A, 40000, B, 53)
+    event["packet_id"] = 1
+    other = udp_event(A, 40000, B, 53)
+    other["packet_id"] = 2
+    assert tracker.flow_context(event) is None        # chưa process
+    tracker.process(event)
+    assert tracker.flow_context(other) is None        # packet khác
+    assert tracker.flow_context(event) is not None
+
+
+def test_flow_context_none_without_five_tuple():
+    tracker = FlowTracker(CFG)
+    good = udp_event(A, 40000, B, 53)
+    good["packet_id"] = 1
+    tracker.process(good)
+    bad = udp_event(A, 40000, B, 53)
+    bad["packet_id"] = 2
+    bad["src_ip"] = None
+    bad["preprocess"]["src_ip"] = None
+    tracker.process(bad)
+    assert bad["flow"]["flow_id"] is None
+    assert tracker.flow_context(bad) is None
+    assert tracker.flow_context(good) is None         # snapshot cũ đã bị thay
+
+
+def test_flow_context_returns_a_copy():
+    tracker = FlowTracker(CFG)
+    event = udp_event(A, 40000, B, 53)
+    event["packet_id"] = 1
+    tracker.process(event)
+    first = tracker.flow_context(event)
+    first["forward_packet_count"] = 99
+    first["state"] = "X"
+    again = tracker.flow_context(event)
+    assert again["forward_packet_count"] == 1 and again["state"] == "ACTIVE"
+
+
+def test_flow_context_does_not_change_event():
+    import copy
+    tracker = FlowTracker(CFG)
+    event = udp_event(A, 40000, B, 53)
+    event["packet_id"] = 1
+    tracker.process(event)
+    before = copy.deepcopy(event)
+    tracker.flow_context(event)
+    assert event == before
+
+
+def test_flow_context_tcp_counts_include_current_packet():
+    tracker = FlowTracker(CFG)
+    seen = []
+    for n, (side, flags) in enumerate([("c", ["SYN"]), ("s", ["SYN", "ACK"]), ("c", ["ACK"])], 1):
+        src, sport, dst, dport = (A, 5000, B, 80) if side == "c" else (B, 80, A, 5000)
+        event = tcp_event(src, sport, dst, dport, flags, ts=1_000_000 + n)
+        event["packet_id"] = n
+        tracker.process(event)
+        seen.append(tracker.flow_context(event))
+    assert [(c["forward_packet_count"], c["backward_packet_count"]) for c in seen] == [(1, 0), (1, 1), (2, 1)]
+    assert [c["state"] for c in seen] == ["HANDSHAKE", "HANDSHAKE", "ESTABLISHED"]
