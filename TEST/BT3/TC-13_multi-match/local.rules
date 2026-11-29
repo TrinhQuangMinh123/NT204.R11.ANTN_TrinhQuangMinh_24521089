@@ -1,0 +1,4 @@
+alert tcp any any -> any 80 (msg:"A ../ (khop, nap dau tien)"; content:"../"; sid:1000003; rev:1;)
+alert tcp any any -> any 80 (msg:"B GET (khop, nap thu hai)"; content:"GET"; sid:1000001; rev:1;)
+alert tcp any any -> any 80 (msg:"C dsize>0 (khop, nap thu ba)"; dsize:>0; sid:1000002; rev:1;)
+alert tcp any any -> any 80 (msg:"D POST (khong khop)"; content:"POST"; sid:1000004; rev:1;)

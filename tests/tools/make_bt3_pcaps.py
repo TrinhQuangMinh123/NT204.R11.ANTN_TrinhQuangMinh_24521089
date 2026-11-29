@@ -167,6 +167,14 @@ def tc12():
     ]
 
 
+def tc13():
+    """TC-13 nhiều rule cùng khớp: một gói `GET /../etc/passwd HTTP/1.1…`, vừa có `GET`, vừa có `../`,
+    vừa có payload (dsize > 0)."""
+    segment = tcp(b"GET /../etc/passwd HTTP/1.1\r\nHost: victim\r\n\r\n", sport=CLIENT_PORT,
+                  dport=SERVER_PORT, flags=PSH_ACK)
+    return [("get-traversal", ethernet(ip(IP_ATTACKER, IP_VICTIM, segment)), 0)]
+
+
 # Tên thư mục -> (hàm dựng). Thêm TC mới = thêm một dòng.
 CASES = {
     "TC-05": ("TC-05_direction", tc05),
@@ -177,6 +185,7 @@ CASES = {
     "TC-10": ("TC-10_offset-depth", tc10),
     "TC-11": ("TC-11_distance-within", tc11),
     "TC-12": ("TC-12_flags-dsize", tc12),
+    "TC-13": ("TC-13_multi-match", tc13),
 }
 
 
