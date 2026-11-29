@@ -1,0 +1,55 @@
+IDS SECURITY REPORT
+Source: TEST/BT4/TC-13_report-protocol-time/alerts.jsonl (skipped records: 0)
+Period: * -> *
+Total alerts: 8 | Events: 10 | Critical: 2 | High: 3 | Medium: 3 | Low: 0
+Top SID: 1000001 (2) | Top source: 192.0.2.1 (2)
+
+[Severity]
+  1. CRITICAL  alerts=2  events=3
+  2. HIGH  alerts=3  events=3
+  3. MEDIUM  alerts=3  events=4
+  4. LOW  alerts=0  events=0
+
+[Top 10 SID]
+  1. 1000001  alerts=2  events=3
+  2. 1000004  alerts=1  events=2
+  3. 1000002  alerts=1  events=1
+  4. 1000003  alerts=1  events=1
+  5. 1000005  alerts=1  events=1
+  6. 1000006  alerts=1  events=1
+  7. 1000007  alerts=1  events=1
+
+[Top 10 classtype]
+  1. test-class  alerts=8  events=10
+
+[Top 10 source IP]
+  1. 192.0.2.1  alerts=2  events=3
+  2. 192.0.2.4  alerts=1  events=2
+  3. 192.0.2.2  alerts=1  events=1
+  4. 192.0.2.3  alerts=1  events=1
+  5. 192.0.2.5  alerts=1  events=1
+  6. 192.0.2.6  alerts=1  events=1
+  7. 192.0.2.7  alerts=1  events=1
+
+[Top 10 destination IP]
+  1. 198.51.100.1  alerts=2  events=3
+  2. 198.51.100.4  alerts=1  events=2
+  3. 198.51.100.2  alerts=1  events=1
+  4. 198.51.100.3  alerts=1  events=1
+  5. 198.51.100.5  alerts=1  events=1
+  6. 198.51.100.6  alerts=1  events=1
+  7. 198.51.100.7  alerts=1  events=1
+
+[Protocol]
+  1. TCP  alerts=5  events=6
+  2. UDP  alerts=3  events=4
+
+[Application protocol]
+  1. HTTP  alerts=4  events=5
+  2. DNS  alerts=2  events=3
+  3. -  alerts=2  events=2
+
+[Alerts per hour]
+  1. 2026-11-15T08:00Z  alerts=4  events=5
+  2. 2026-11-15T09:00Z  alerts=2  events=3
+  3. 2026-11-15T10:00Z  alerts=2  events=2
