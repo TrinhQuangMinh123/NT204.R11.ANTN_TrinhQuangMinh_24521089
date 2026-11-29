@@ -121,3 +121,102 @@ def test_every_malformed_event_of_tc12_is_handled():
             assert [r.protocol for r in got] == ["ip"]
         assert [r.order for r in got] == sorted({r.order for r in got})
     assert total > 0 and portless > 0
+
+
+# ---------------------------------------------------------------- 4.3 property tests (Property 9, 10)
+
+import random
+
+ROUNDS = 500
+ADDRS = ["any", "10.0.0.1", "10.0.0.0/24", "10.0.1.0/24", "0.0.0.0/0", "10.0.0.2/32"]
+PORTS = ["any", "80", "443", "53", "1000:2000", ":1023", "1024:", "70"]
+EVENT_IPS = ["10.0.0.1", "10.0.0.2", "10.0.1.5", "192.168.1.1"]
+EVENT_PORTS = [None, 53, 70, 80, 443, 1500, 5000, 65535]
+
+
+def random_rule(rng, order):
+    header = (f"alert {rng.choice(['tcp', 'udp', 'ip'])} {rng.choice(ADDRS)} {rng.choice(PORTS)} "
+              f"{rng.choice(['->', '<>'])} {rng.choice(ADDRS)} {rng.choice(PORTS)}")
+    return dataclasses.replace(mk(header, sid=order + 1), order=order)
+
+
+def random_view(rng):
+    kind = rng.choice(["TCP", "UDP", "UNKNOWN", None])
+    return make_view({"schema_version": 2, "network_proto": "IPv4", "transport_proto": kind,
+                      "src_ip": rng.choice(EVENT_IPS), "dst_ip": rng.choice(EVENT_IPS),
+                      "src_port": rng.choice(EVENT_PORTS), "dst_port": rng.choice(EVENT_PORTS)},
+                     None)
+
+
+def in_addr(spec, ip):
+    mask = (0xFFFFFFFF << (32 - spec.prefix)) & 0xFFFFFFFF if spec.prefix else 0
+    return (ip & mask) == spec.net
+
+
+def in_port(spec, port):
+    return spec.low <= port <= spec.high
+
+
+def header_matches(rule, v):
+    """Mô hình tham chiếu của phép kiểm header (Requirement 7), viết riêng khỏi Indexer."""
+    if rule.protocol != "ip" and rule.protocol != v.proto:
+        return False
+    orientations = [(rule.src_addr, rule.src_ports, rule.dst_addr, rule.dst_ports)]
+    if rule.direction == "<>":
+        orientations.append((rule.dst_addr, rule.dst_ports, rule.src_addr, rule.src_ports))
+    for sa, sp_, da, dp_ in orientations:
+        if not (in_addr(sa, v.src_ip) and in_addr(da, v.dst_ip)):
+            continue
+        if rule.protocol == "ip":
+            return True
+        if v.src_port is not None and v.dst_port is not None \
+                and in_port(sp_, v.src_port) and in_port(dp_, v.dst_port):
+            return True
+    return False
+
+
+def test_property_9_indexer_has_no_false_negatives_nor_wrong_protocol():
+    rng = random.Random(9)
+    assert Repository([]).candidates(random_view(rng)) == []
+    matched = 0
+    for _ in range(ROUNDS):
+        rules = [random_rule(rng, i) for i in range(rng.randint(0, 12))]
+        repo = Repository(rules)
+        v = random_view(rng)
+        got = repo.candidates(v)
+        want = [r for r in rules if header_matches(r, v)]
+        matched += len(want)
+        assert all(r in got for r in want), (v, want, got)       # không sót
+        assert all(r in rules for r in got)                       # ⊆ Repository
+        assert [r.order for r in got] == sorted(set(r.order for r in got))   # tăng dần, không trùng
+        for r in got:
+            if v.proto in ("tcp", "udp") and v.src_port is not None and v.dst_port is not None:
+                assert r.protocol in ("ip", v.proto)              # không sai protocol
+            else:
+                assert r.protocol == "ip"                         # Requirement 6.5
+    assert matched > 100            # sinh dữ liệu đủ ca khớp thật, không phải kiểm trên tập rỗng
+
+
+def test_property_10_indexer_really_filters():
+    rng = random.Random(10)
+    checked = 0
+    for _ in range(ROUNDS):
+        rules = [random_rule(rng, i) for i in range(rng.randint(1, 12))]
+        repo = Repository(rules)
+        v = random_view(rng)
+        full = (v.proto in ("tcp", "udp") and v.src_port is not None and v.dst_port is not None)
+        if full:
+            def removable(r):
+                if r.protocol == "ip":
+                    return False
+                if r.protocol != v.proto:
+                    return True
+                return not any(in_port(s, p) for s in (r.src_ports, r.dst_ports)
+                               for p in (v.src_port, v.dst_port))
+        else:
+            def removable(r):
+                return r.protocol != "ip"
+        if any(removable(r) for r in rules):
+            checked += 1
+            assert len(repo.candidates(v)) < repo.size()
+    assert checked > 100
