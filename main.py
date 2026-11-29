@@ -13,6 +13,11 @@ import os
 import signal
 import sys
 
+from idps.alert.aggregate import Aggregator
+from idps.alert.filter import AlertFilter
+from idps.alert.manager import AlertManager
+from idps.alert.severity import SeverityPolicy
+from idps.alert.store import open_store
 from idps.capture import SourceError
 from idps.capture.live import LiveSource
 from idps.capture.pcap import PcapSource
@@ -53,6 +58,9 @@ def build_parser() -> argparse.ArgumentParser:
     # Chế độ thứ ba (ADR-32): chỉ nạp + kiểm rule rồi thoát, không đọc packet nào.
     mode.add_argument("--check-rules", action="store_true",
                       help="load and check the rule files, print the counts, then exit 0")
+    # Chế độ thứ tư (bài 4, ADR-41): đọc Detection Event từ tệp JSONL, không có packet nào.
+    mode.add_argument("--alerts-from", metavar="FILE",
+                      help="read Detection Event JSON Lines from FILE and run them through Alert")
     parser.add_argument(
         "--output", "-o",
         metavar="FILE",
@@ -159,6 +167,77 @@ def write_rule_report(path, report):
             writer.handle(entry.to_dict())
     finally:
         writer.close()
+
+
+def alert_err(message):
+    """Lỗi của Alert -> stderr. Manager tự thêm "\n", nên đây là một ghi + flush."""
+    sys.stderr.write(message)
+    sys.stderr.flush()
+
+
+class _Stderr:
+    """Giao diện `write` mà AlertManager cần (`err`), trỏ vào stderr hiện hành."""
+
+    @staticmethod
+    def write(text):
+        alert_err(text)
+
+
+def alert_config_line(config) -> str:
+    """Dòng `alert_config=` = mọi khoá `alert.*` và `report.*` (ADR-50), lối `rules_config=`."""
+    used = {k: v for k, v in config.values.items() if k.startswith(("alert.", "report."))}
+    return "alert_config=" + json.dumps(used, sort_keys=True, separators=(",", ":"))
+
+
+def build_alert_manager(config):
+    """Dựng AlertManager theo một chiều: kho -> aggregator -> manager (design §AlertManager).
+
+    Thứ tự mở: kho (7.4) rồi `brief_path` (9.5); cái sau lỗi thì đóng kho đã mở.
+    Ném OSError nếu không mở được; main bắt và exit 1.
+    """
+    def store_warn(message):
+        alert_err(message + "\n")
+
+    appender = open_store(config["alert.storage_path"], config["alert.storage_type"], store_warn)
+    brief_path = config["alert.brief_path"]
+    try:
+        brief_out = open(brief_path, "w", encoding="ascii", newline="\n") if brief_path else sys.stdout
+    except OSError as exc:
+        appender.close()
+        raise OSError(exc.errno, exc.strerror, brief_path) from exc
+    policy = SeverityPolicy(config["alert.severity_map"], config["alert.default_severity"])
+    alert_filter = AlertFilter(config["alert.min_severity"], config["alert.suppress_sids"],
+                               config["alert.suppress_src_ips"], config["alert.suppress_dst_ips"])
+    aggregator = Aggregator(config["alert.aggregation_enabled"], config["alert.aggregation_window"],
+                            appender.next_seq)
+    return AlertManager(policy, alert_filter, aggregator, appender, brief_out, _Stderr)
+
+
+def run_alerts_from(args, config) -> int:
+    """`--alerts-from`: không nạp rule, không dựng Runner; chọn chế độ này đã là yêu cầu chạy
+    Alert nên không xét `alert.enabled` (design §main.py)."""
+    try:
+        source = open(args.alerts_from, "rb")
+    except OSError as exc:
+        return fail(f"cannot open input: {args.alerts_from}: {exc.strerror}")
+    try:
+        manager = build_alert_manager(config)
+    except OSError as exc:
+        source.close()
+        return fail(f"cannot open output: {exc.filename}: {exc.strerror}")
+    print(alert_config_line(config))
+    try:
+        # try/finally: Ctrl+C / SIGTERM vẫn lưu alert còn mở và in dòng thống kê (ADR-49).
+        try:
+            for line_no, data in enumerate(source, 1):
+                manager.handle_line(line_no, data.rstrip(b"\n"))
+        except KeyboardInterrupt:
+            pass
+    finally:
+        source.close()
+        manager.close()
+    print(manager.line())
+    return EXIT_OK
 
 
 def build_engine(args, report, tracker):
@@ -296,6 +375,9 @@ def main(argv=None) -> int:
         config = Config.load(resolve_config_path(args.config), overrides)
     except ConfigError as exc:
         return fail(str(exc))
+
+    if args.alerts_from is not None:
+        return run_alerts_from(args, config)
 
     # Nạp rule xong HOÀN TOÀN trước packet đầu tiên và không đọc lại file khi chạy
     # (Requirement 1.6, 1.10). `rules.files` rỗng và không có --check-rules/--rule-report
