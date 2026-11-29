@@ -34,12 +34,15 @@ from idps.process.config import Config, ConfigError
 from idps.process.decoder import Decoder
 from idps.process.flow import CLOSE_REASONS, FlowTracker
 from idps.process.preprocessor import Preprocessor
+from idps.report.render import render_text
+from idps.report.stats import build_report
 
 PROG = "main.py"
 DEFAULT_OUTPUT = "events.jsonl"
 DEFAULT_FLOW_OUTPUT = "flows.jsonl"
 DEFAULT_CONFIG = "idps-config.json"
 DEFAULT_DETECTION_OUTPUT = "detections.jsonl"
+DEFAULT_REPORT_JSON = "report.json"
 
 EXIT_OK = 0
 EXIT_ERROR = 1          # lỗi đầu vào / môi trường (design §5.5)
@@ -66,6 +69,9 @@ def build_parser() -> argparse.ArgumentParser:
     # Chế độ thứ năm (bài 4, đề §2.3): chỉ đọc kho, không đọc packet.
     mode.add_argument("--query-alerts", action="store_true",
                       help="read the alert store, filter it and write matching alerts as JSON Lines")
+    # Chế độ thứ sáu (bài 4, đề §2.4): đọc kho, xuất thống kê văn bản + JSON.
+    mode.add_argument("--report", action="store_true",
+                      help="read the alert store and write a statistics report (text + JSON)")
     parser.add_argument(
         "--output", "-o",
         metavar="FILE",
@@ -120,6 +126,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--dst-ip", metavar="IP", type=_ipv4_arg, help="destination IPv4 address")
     parser.add_argument("--query-output", metavar="FILE", default=None,
                         help="write --query-alerts results here (default: stdout)")
+    parser.add_argument("--report-json", metavar="FILE", default=None,
+                        help=f"write the --report JSON here (default: {DEFAULT_REPORT_JSON})")
+    parser.add_argument("--report-text", metavar="FILE", default=None,
+                        help="write the --report text here (default: stdout)")
     return parser
 
 
@@ -159,13 +169,26 @@ def _ipv4_arg(value):
 
 
 def check_query_flags(args, parser):
-    """Tiêu chí dùng sai chỗ hoặc `from > to` là lỗi CÚ PHÁP -> exit 2 (8.6)."""
-    given = [flag for flag, value in (
-        ("--from", args.frm), ("--to", args.to), ("--severity", args.severity),
-        ("--sid", args.sid), ("--src-ip", args.src_ip), ("--dst-ip", args.dst_ip),
-        ("--query-output", args.query_output)) if value is not None]
-    if given and not args.query_alerts:
-        parser.error(f"{', '.join(given)} only apply to --query-alerts")
+    """Tiêu chí dùng sai chế độ hoặc `from > to` là lỗi CÚ PHÁP -> exit 2 (8.6, 10.6).
+
+    `--from/--to` dùng được với cả `--query-alerts` và `--report` (kỳ báo cáo, 10.1);
+    năm tiêu chí còn lại chỉ có nghĩa với truy vấn, `--report-*` chỉ với `--report`.
+    """
+    period = (("--from", args.frm), ("--to", args.to))
+    query_only = (("--severity", args.severity), ("--sid", args.sid),
+                  ("--src-ip", args.src_ip), ("--dst-ip", args.dst_ip),
+                  ("--query-output", args.query_output))
+    report_only = (("--report-json", args.report_json), ("--report-text", args.report_text))
+
+    def given(pairs):
+        return [flag for flag, value in pairs if value is not None]
+
+    if not args.query_alerts and given(query_only):
+        parser.error(f"{', '.join(given(query_only))} only apply to --query-alerts")
+    if not (args.query_alerts or args.report) and given(period):
+        parser.error(f"{', '.join(given(period))} only apply to --query-alerts or --report")
+    if not args.report and given(report_only):
+        parser.error(f"{', '.join(given(report_only))} only apply to --report")
     if args.frm is not None and args.to is not None and args.frm > args.to:
         parser.error(f"--from {args.frm.isoformat()} is later than --to {args.to.isoformat()}")
 
@@ -324,6 +347,44 @@ def run_query(args, config) -> int:
     return EXIT_OK
 
 
+def run_report(args, config) -> int:
+    """`--report`: kho -> thống kê -> `report.json` (một dòng) + văn bản. Chỉ đọc kho (D26):
+    không nạp rule, không dựng Runner, không in dòng thống kê.
+
+    Mở hai tệp ra TRƯỚC khi đọc kho, như mọi chế độ khác: không ghi được thì exit 1 ngay.
+    Văn bản dựng từ chính dict ghi ra JSON (12.3).
+    """
+    json_path = args.report_json or DEFAULT_REPORT_JSON
+    opened = []
+    try:
+        out_json = open(json_path, "w", encoding="ascii", newline="\n")
+        opened.append(out_json)
+        out_text = (open(args.report_text, "w", encoding="utf-8", newline="\n")
+                    if args.report_text else sys.stdout)
+        if out_text is not sys.stdout:
+            opened.append(out_text)
+    except OSError as exc:
+        for f in opened:
+            f.close()
+        return fail(f"cannot open output: {exc.filename}: {exc.strerror}")
+    store_path = config["alert.storage_path"]
+    if not os.path.exists(store_path):                           # 10.4
+        print(f"report warning: alert store not found: {store_path}", file=sys.stderr, flush=True)
+    alerts, skipped = read_alerts(store_path, lambda message: alert_err(message + "\n"))
+    result = build_report(alerts, skipped, store_path, args.frm, args.to,
+                          config["report.top_n"], config["report.time_bucket"])
+    try:
+        out_json.write(json.dumps(result, ensure_ascii=True, separators=(",", ":")) + "\n")
+        out_text.write(render_text(result))
+        out_text.flush()
+    except OSError as exc:
+        return fail(f"cannot write output: {exc.filename or json_path}: {exc.strerror}")
+    finally:
+        for f in opened:
+            f.close()
+    return EXIT_OK
+
+
 def build_engine(args, report, tracker, extra_sinks=()):
     """Engine bài 3: chỉ mục từ rule valid + detections.jsonl + flow context của tracker.
 
@@ -466,6 +527,8 @@ def main(argv=None) -> int:
         return run_alerts_from(args, config)
     if args.query_alerts:
         return run_query(args, config)
+    if args.report:
+        return run_report(args, config)
 
     # Nạp rule xong HOÀN TOÀN trước packet đầu tiên và không đọc lại file khi chạy
     # (Requirement 1.6, 1.10). `rules.files` rỗng và không có --check-rules/--rule-report

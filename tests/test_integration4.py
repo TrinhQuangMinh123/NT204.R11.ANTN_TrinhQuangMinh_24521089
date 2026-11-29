@@ -247,3 +247,106 @@ def test_criteria_with_other_mode_exit_2(filled):
 def test_query_missing_store_is_empty_exit_0(tmp_path):
     result = run(tmp_path, "--query-alerts")
     assert result.returncode == 0 and result.stdout == ""
+
+
+# --- 5.3 --report -------------------------------------------------------------
+
+def report_files(work):
+    return (work / "report.json").read_bytes(), (work / "report.txt").read_bytes()
+
+
+def run_report(work, *extra):
+    return run(work, "--report", "--report-json", "report.json", "--report-text", "report.txt",
+               *extra)
+
+
+def test_report_writes_one_line_json_and_matching_text(filled):
+    result = run_report(filled)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "" and result.stderr == ""
+    raw = (filled / "report.json").read_text()
+    assert raw.endswith("\n") and raw.count("\n") == 1
+    data = json.loads(raw)
+    assert data["summary"] == {"total_alerts": 4, "total_events": 4}
+    assert data["source"] == {"path": "alerts.jsonl", "skipped_records": 0}
+    assert "Total alerts: 4 | Events: 4 |" in (filled / "report.txt").read_text()
+
+
+def test_report_period_filters_by_first_seen(filled):
+    result = run_report(filled, "--from", "2026-11-15T08:00", "--to", "2026-11-15T09:00")
+    assert result.returncode == 0, result.stderr
+    data = json.loads((filled / "report.json").read_text())
+    assert data["summary"]["total_alerts"] == 2
+    assert data["period"]["to"] == "2026-11-15T09:00:00.000000Z"
+
+
+def test_report_twice_is_byte_identical_and_store_untouched(filled):
+    store_before = (filled / "alerts.jsonl").read_bytes()
+    assert run_report(filled).returncode == 0
+    first = report_files(filled)
+    assert run_report(filled).returncode == 0
+    assert report_files(filled) == first
+    assert (filled / "alerts.jsonl").read_bytes() == store_before
+
+
+def test_report_text_defaults_to_stdout(filled):
+    result = run(filled, "--report", "--report-json", "report.json")
+    assert result.returncode == 0 and result.stdout.startswith("IDS SECURITY REPORT\n")
+    assert run_report(filled).returncode == 0
+    assert result.stdout.encode() == (filled / "report.txt").read_bytes()
+
+
+def test_report_default_json_name(filled):
+    assert run(filled, "--report").returncode == 0
+    assert (filled / "report.json").exists()
+
+
+def test_report_missing_store_warns_and_is_empty(tmp_path):
+    result = run_report(tmp_path)
+    assert result.returncode == 0
+    assert result.stderr == "report warning: alert store not found: alerts.jsonl\n"
+    data = json.loads((tmp_path / "report.json").read_text())
+    assert data["summary"] == {"total_alerts": 0, "total_events": 0}
+    assert (tmp_path / "report.txt").read_text().count("(none)") == 7
+    assert not (tmp_path / "alerts.jsonl").exists()          # Report không tạo kho
+
+
+def test_report_counts_skipped_records(filled):
+    with open(filled / "alerts.jsonl", "ab") as f:
+        f.write(b"not json\n")
+    result = run_report(filled)
+    assert result.returncode == 0
+    assert "alerts.jsonl:5:" in result.stderr
+    assert json.loads((filled / "report.json").read_text())["source"]["skipped_records"] == 1
+    assert "(skipped records: 1)" in (filled / "report.txt").read_text()
+
+
+def test_report_reads_store_from_alert_storage_path(filled):
+    (filled / "alerts.jsonl").rename(filled / "other.jsonl")
+    result = run_report(filled, "--set", "alert.storage_path=other.jsonl")
+    assert result.returncode == 0, result.stderr
+    assert json.loads((filled / "report.json").read_text())["summary"]["total_alerts"] == 4
+
+
+def test_report_unwritable_output_exits_1(filled):
+    result = run(filled, "--report", "--report-json", "no/such/dir/r.json")
+    assert result.returncode == 1 and "no/such/dir/r.json" in result.stderr
+    result = run(filled, "--report", "--report-text", "no/such/dir/r.txt")
+    assert result.returncode == 1 and "no/such/dir/r.txt" in result.stderr
+
+
+@pytest.mark.parametrize("args", [
+    ("--severity", "HIGH"), ("--sid", "1000001"), ("--src-ip", "10.0.0.1"),
+    ("--dst-ip", "10.0.0.2"), ("--query-output", "o.jsonl"), ("--from", "x"),
+    ("--from", "2026-11-16", "--to", "2026-11-15"),
+])
+def test_report_bad_flags_exit_2(filled, args):
+    result = run(filled, "--report", *args)
+    assert result.returncode == 2 and args[0] in result.stderr
+    assert not (filled / "report.json").exists()
+
+
+def test_report_flags_without_report_exit_2(filled):
+    result = run(filled, "--query-alerts", "--report-json", "r.json")
+    assert result.returncode == 2 and "--report-json" in result.stderr
+    assert run(filled, "--report", "--query-alerts").returncode == 2    # nhóm loại trừ
