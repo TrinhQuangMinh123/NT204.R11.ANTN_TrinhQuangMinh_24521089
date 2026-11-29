@@ -96,12 +96,16 @@ idps/detect/            tầng phát hiện bài 3, chỉ import `idps.core` + t
   matcher.py            một rule × một event: header → flow → flags → dsize → content
   detection.py          một lần khớp → một Detection Event (16 khoá)
   engine.py             DetectionEngine (EventSink): nối các bước trên cho mỗi event
-tests/                  1106 test; tests/tools/ sinh PCAP lỗi (`make_bad_pcaps.py`), PCAP bài 3
+idps/alert/             tầng cảnh báo bài 4, chỉ import `idps.core` + thư viện chuẩn, KHÔNG import `idps.detect`
+                        (nhận Detection Event qua JSON Lines): lọc, gộp, gán mức độ, ghi kho `alerts.jsonl`
+idps/report/            thống kê từ kho cảnh báo; chỉ đọc kho, KHÔNG import `idps.alert.manager`
+tests/                  1378 test; tests/tools/ sinh PCAP lỗi (`make_bad_pcaps.py`), PCAP bài 3
                         (`make_bt3_pcaps.py`) và `ket-qua.txt` (`make_evidence.py`)
 TEST/Bai-tap-01/        bằng chứng test bài 1: 13 TC + 1 E2E, mỗi test case một thư mục
 TEST/Bai-tap-02/        bằng chứng test bài 2: T01…T14, mỗi test case một thư mục
 TEST/BT3/               bằng chứng test bài 3: TC-01…TC-14 (tên `BT3` chứ không phải `Bai-tap-03`
                         vì PDF đề §10 đặt đúng tên thư mục này)
+TEST/BT4/               bằng chứng test bài 4: TC-01…TC-14 (chữ `BT` theo cùng quy ước với `BT3`)
 ```
 
 Một frame vào, **đúng một** dòng JSON ra — kể cả khi packet hỏng hay không nhận ra giao thức; lúc đó
@@ -177,15 +181,37 @@ docker compose run --rm idps-offline python main.py --check-rules \
     --rule-report <rule-report.jsonl> --set rules.files=TEST/BT3/TC-02_invalid-syntax/local.rules
 ```
 
+Cảnh báo và báo cáo (bài 4): Alert **tắt** mặc định (`alert.enabled=false`), tắt thì đầu ra y hệt bài 3.
+Mười bốn khoá cấu hình mới, ghi đè bằng `--config` / `--set`: `alert.enabled`, `alert.severity_map`,
+`alert.default_severity`, `alert.min_severity`, `alert.suppress_sids`, `alert.suppress_src_ips`,
+`alert.suppress_dst_ips`, `alert.aggregation_enabled`, `alert.aggregation_window` (giây, mặc định 60),
+`alert.storage_type` (chỉ `jsonl`), `alert.storage_path` (mặc định `alerts.jsonl`), `alert.brief_path`,
+`report.top_n` (mặc định 10), `report.time_bucket` (`hour`/`minute`). Giá trị sai (ví dụ
+`alert.storage_type=sqlite`) → exit 1, stderr nêu khoá và giá trị.
+
+Ba chế độ mới, loại trừ nhau với `--pcap`/`--interface`; hai chế độ truy vấn chỉ đọc kho:
+
+```sh
+docker compose run --rm idps-offline python main.py --alerts-from TEST/BT3/TC-14_detection-event/detections.jsonl \
+    --set alert.enabled=true --set alert.storage_path=<alerts.jsonl>
+docker compose run --rm idps-offline python main.py --query-alerts --config <config.json> \
+    --from 2026-11-15 --severity HIGH --sid 1000001 --query-output <out.jsonl>
+docker compose run --rm idps-offline python main.py --report --config <config.json> \
+    --report-json <report.json> --report-text <report.txt>
+```
+
+`--query-alerts` nhận `--from`, `--to`, `--severity`, `--sid`, `--src-ip`, `--dst-ip` (không đặt tiêu chí
+nào thì in cả kho); tiêu chí sai dạng → exit 2. Chế độ packet (`--pcap` + `alert.enabled=true`) cũng ghi kho.
+
 Bộ test:
 
 ```sh
-docker compose run --rm idps-offline python -m pytest -q      # 1106 passed
+docker compose run --rm idps-offline python -m pytest -q      # 1378 passed
 ```
 
 ### 2.6 Chạy lại một test case
 
-Mỗi test case là một thư mục con của `TEST/Bai-tap-01/` (bài 1) `TEST/Bai-tap-02/` (bài 2) hoặc `TEST/BT3/` (bài 3), gồm
+Mỗi test case là một thư mục con của `TEST/Bai-tap-01/` (bài 1) `TEST/Bai-tap-02/` (bài 2) `TEST/BT3/` (bài 3) hoặc `TEST/BT4/` (bài 4), gồm
 `input*.pcap` (đầu vào đã commit), `output*.jsonl`, `flows*.jsonl`, `run.log`, `ket-qua.txt`
 (bản ghi kết quả dạng văn bản để đọc trực tiếp) và `README.md` mô tả kịch bản + cách tái hiện. Chạy lại
 một test case là chạy lại đúng file PCAP đó và so sánh — kết quả phải giống **từng byte**:
@@ -251,11 +277,22 @@ python3 tests/tools/make_bt3_pcaps.py --out-dir tmp/bt3 TC-05   # dựng một T
 python3 tests/tools/make_bt3_pcaps.py                  # ghi đè input.pcap của mọi TC trong TEST/BT3/
 ```
 
+Bài 4: mỗi TC có `run.sh` (chạy từ gốc repo) gọi `main.py` qua `idps-offline`, ghi `run.log` (dòng cuối
+mỗi lần chạy là `exit=<mã>`) và kho `alerts.jsonl`; TC-11…TC-14 còn ghi `report*.json`/`report*.txt`.
+Chạy cả 14, kết quả phải giống từng byte:
+
+```sh
+for f in TEST/BT4/*/run.sh; do sh $f; done
+git status --short TEST/BT4/            # rỗng  →  mọi tệp khớp từng byte
+grep -h '^exit=' TEST/BT4/*/run.log | sort -u     # exit=0
+python3 tests/tools/make_evidence.py --check TEST/BT4    # mỗi TC một dòng `khớp`
+```
+
 Sinh lại `ket-qua.txt` sau khi chạy lại (chỉ đọc các tệp đã có, không cần Docker):
 
 ```sh
-python3 tests/tools/make_evidence.py        # ghi lại ket-qua.txt của cả 42 test case
-python3 tests/tools/make_evidence.py --check TEST/Bai-tap-01 TEST/Bai-tap-02 TEST/BT3   # mỗi TC một dòng `khớp`
+python3 tests/tools/make_evidence.py        # ghi lại ket-qua.txt của cả 56 test case
+python3 tests/tools/make_evidence.py --check TEST/Bai-tap-01 TEST/Bai-tap-02 TEST/BT3 TEST/BT4   # mỗi TC một dòng `khớp`
 ```
 
 `live.jsonl` của `E2E-01` là ngoại lệ duy nhất không tái sinh được bằng lệnh trên: nó đến từ một lần bắt
@@ -272,9 +309,9 @@ gói trực tiếp, nên nhãn thời gian và số hiệu cổng của lần ch
 | 4 | Trích xuất feature | ☑ | bài 2: `idps/process/decoder.py` (giải mã), `preprocessor.py` (kiểm tra + chuẩn hoá), `flow.py` (gom flow, thống kê packet/byte/cờ theo chiều); 14 test case trong `TEST/Bai-tap-02/`. Đặc trưng riêng của từng luật phát hiện thì bài sau thêm |
 | 5 | Phát hiện theo rule (signature) | ☑ | bài 3: engine rule Snort `idps/detect/` (header, `flow`, `flags`, `dsize`, `content` + `nocase`/`offset`/`depth`/`distance`/`within`); 14 test case trong `TEST/BT3/` |
 | 5b | Phát hiện port scan | ☐ | chưa làm: engine bài 3 so từng packet với rule, chưa có bộ đếm theo thời gian |
-| 6 | Cảnh báo và ghi log | ◐ | mới ghi Detection Event ra `--detection-output` (JSON Lines); chưa có kênh cảnh báo riêng hay mức độ ưu tiên xử lý |
+| 6 | Cảnh báo và ghi log | ☑ | bài 4: `idps/alert/` (mức độ, lọc, gộp theo cửa sổ, kho `alerts.jsonl`), `idps/report/` (thống kê); chế độ `--alerts-from`, `--query-alerts`, `--report`; 14 test case trong `TEST/BT4/` |
 | 7 | Chức năng chặn (IPS) | ☐ | chưa làm (bài 3 chỉ phát hiện, không chặn); sẽ cần thêm capability `NET_ADMIN` cho cảm biến |
-| 8 | Test cases | ☑ | bài 1: 14 test case trong `TEST/Bai-tap-01/` (13 TC + 1 E2E) · bài 2: 14 test case trong `TEST/Bai-tap-02/` (T01…T14) · bài 3: 14 test case trong `TEST/BT3/` (TC-01…TC-14) |
+| 8 | Test cases | ☑ | bài 1: 14 test case trong `TEST/Bai-tap-01/` (13 TC + 1 E2E) · bài 2: 14 test case trong `TEST/Bai-tap-02/` (T01…T14) · bài 3: 14 test case trong `TEST/BT3/` (TC-01…TC-14) · bài 4: 14 test case trong `TEST/BT4/` (TC-01…TC-14) |
 
 Packet lạ và packet hỏng cũng có bằng chứng riêng: TC-11 (`UNKNOWN` ở cả bốn tầng), TC-12 (10 loại lỗi,
 0 lỗi `internal`, exit 0), và ở bài 2 là T04/T06/T14 (byte không hợp lệ UTF-8, thiếu field, event hỏng —
@@ -294,7 +331,7 @@ event lên `schema_version` = 2 với ba khoá mới `decode`, `preprocess`, `fl
 
 ## 5. Kiểm thử
 
-Mỗi test case là một thư mục con trong `TEST/Bai-tap-01/`, `TEST/Bai-tap-02/` hoặc `TEST/BT3/`, gồm mô tả kịch bản,
+Mỗi test case là một thư mục con trong `TEST/Bai-tap-01/`, `TEST/Bai-tap-02/`, `TEST/BT3/` hoặc `TEST/BT4/`, gồm mô tả kịch bản,
 cách tái hiện, dữ liệu đầu vào, log/cảnh báo thu được và nhận xét kết quả. `ket-qua.txt` trong mỗi thư
 mục là bản ghi kết quả đọc được ngay, không phải chạy lại mới thấy.
 
