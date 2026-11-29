@@ -120,12 +120,20 @@ def tc08():
     return records + [("dns-query", q, 0), ("dns-response", r, 0)]
 
 
+def tc09():
+    """TC-09 nocase: một gói có `/Admin` (A hoa, còn lại thường) để phân biệt hoa/thường."""
+    segment = tcp(b"GET /Admin HTTP/1.1\r\nHost: victim\r\n\r\n", sport=CLIENT_PORT,
+                  dport=SERVER_PORT, flags=PSH_ACK)
+    return [("get-admin", ethernet(ip(IP_ATTACKER, IP_VICTIM, segment)), 0)]
+
+
 # Tên thư mục -> (hàm dựng). Thêm TC mới = thêm một dòng.
 CASES = {
     "TC-05": ("TC-05_direction", tc05),
     "TC-06": ("TC-06_indexer", tc06),
     "TC-07": ("TC-07_header-mismatch", tc07),
     "TC-08": ("TC-08_flow-state", tc08),
+    "TC-09": ("TC-09_nocase", tc09),
 }
 
 
