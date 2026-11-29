@@ -127,6 +127,14 @@ def tc09():
     return [("get-admin", ethernet(ip(IP_ATTACKER, IP_VICTIM, segment)), 0)]
 
 
+def tc10():
+    """TC-10 offset/depth: một gói `GET /index.html HTTP/1.1…`. Byte 0-2 = `GET`, byte 16-19 = `HTTP`
+    (đếm: `GET ` 0-3, `/index.html` 4-14, dấu cách 15), nên mỗi rule chọn một cửa sổ khác nhau."""
+    segment = tcp(b"GET /index.html HTTP/1.1\r\nHost: victim\r\n\r\n", sport=CLIENT_PORT,
+                  dport=SERVER_PORT, flags=PSH_ACK)
+    return [("get-index", ethernet(ip(IP_ATTACKER, IP_VICTIM, segment)), 0)]
+
+
 # Tên thư mục -> (hàm dựng). Thêm TC mới = thêm một dòng.
 CASES = {
     "TC-05": ("TC-05_direction", tc05),
@@ -134,6 +142,7 @@ CASES = {
     "TC-07": ("TC-07_header-mismatch", tc07),
     "TC-08": ("TC-08_flow-state", tc08),
     "TC-09": ("TC-09_nocase", tc09),
+    "TC-10": ("TC-10_offset-depth", tc10),
 }
 
 

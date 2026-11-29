@@ -1,0 +1,286 @@
+==============================================================================
+TEST CASE : TC-10_offset-depth
+BÀI TẬP   : BT3
+THƯ MỤC   : TEST/BT3/TC-10_offset-depth
+==============================================================================
+
+[1] LỆNH CHẠY LẠI
+------------------------------------------------------------------------------
+export HOST_UID=$(id -u) HOST_GID=$(id -g)
+TC=TEST/BT3/TC-10_offset-depth
+docker compose run --rm -T idps-offline sh -c "python main.py --pcap $TC/input.pcap -o $TC/output.jsonl --flow-output $TC/flows.jsonl --detection-output $TC/detections.jsonl --set rules.files=$TC/local.rules 2>&1" > /tmp/raw.log 2>&1; code=$?
+grep -v '^ *Container ' /tmp/raw.log > $TC/run.log; echo "exit=$code" >> $TC/run.log
+
+[2] ĐẦU VÀO
+------------------------------------------------------------------------------
+local.rules — 563 byte  (md5 26525fcd6fbb939e3edf914bdfd7daab)
+alert tcp any any -> any 80 (msg:"R1 GET offset0 depth3 (khop)"; content:"GET"; offset:0; depth:3; sid:1000001; rev:1;)
+alert tcp any any -> any 80 (msg:"R2 GET offset1 (khong)"; content:"GET"; offset:1; sid:1000002; rev:1;)
+alert tcp any any -> any 80 (msg:"R3 HTTP depth10 (khong)"; content:"HTTP"; depth:10; sid:1000003; rev:1;)
+alert tcp any any -> any 80 (msg:"R4 x offset500 (khong)"; content:"x"; offset:500; sid:1000004; rev:1;)
+alert tcp any any -> any 80 (msg:"R5 HTTP offset10 depth12 (khop)"; content:"HTTP"; offset:10; depth:12; sid:1000005; rev:1;)
+
+input.pcap — 136 byte
+    md5    be7631802bf9b83b03e00abeb19f2616
+    sha256 4a4aa011240239d24501f550083428dbb88a8d7df54e73d7eb4bc05e235fd2fe
+
+[3] CHƯƠNG TRÌNH IN RA (run.log, nguyên văn)
+------------------------------------------------------------------------------
+rules_config={"disabled_files":[],"disabled_sids":[],"files":["TEST/BT3/TC-10_offset-depth/local.rules"]}
+rules_valid=5 rules_invalid=0 rules_unsupported=0 rules_disabled=0 rules_duplicate=0
+config={"max_active_flows":10000,"max_decode_bytes":65536,"max_reassembly_bytes":1048576,"max_reassembly_total_bytes":16777216,"missing_data_policy":"mark","tcp.closed":120,"tcp.established":3600,"tcp.new":60,"udp.established":300,"udp.new":30}
+processed=1 unknown=0 malformed=0
+flows_created=1 flows_closed=1 close.end_of_run=1 decode_errors=0 preprocess_errors=0 flow_errors=0
+detect_events=1 detect_skipped=0 candidates=5 header_rejects=0 content_checks=5 matches=2 detect_errors=0
+exit=0
+
+[4] KẾT QUẢ — output.jsonl
+------------------------------------------------------------------------------
+output.jsonl — 1 dòng, mỗi dòng một event  (md5 b5ee2b7f166c171794c0127ac93e36a6)
+
+-- dòng 1/1 ------------------------------------------------------------------
+{
+  "schema_version": 2,
+  "packet_id": 1,
+  "timestamp": "2026-09-28T00:00:00.000000Z",
+  "source": "pcap",
+  "cap_len": 96,
+  "wire_len": 96,
+  "linktype": 1,
+  "link_proto": "Ethernet",
+  "network_proto": "IPv4",
+  "src_ip": "10.10.0.10",
+  "dst_ip": "10.20.0.10",
+  "transport_proto": "TCP",
+  "src_port": 40000,
+  "dst_port": 80,
+  "app_proto": "HTTP",
+  "detect_method": "port+payload",
+  "status": "ok",
+  "errors": [],
+  "ethernet": {
+    "src_mac": "02:42:0a:0a:00:0a",
+    "dst_mac": "02:42:0a:0a:00:fe",
+    "ethertype": 2048
+  },
+  "ipv4": {
+    "version": 4,
+    "ihl": 5,
+    "total_length": 82,
+    "identification": 4660,
+    "df": true,
+    "mf": false,
+    "fragment_offset": 0,
+    "ttl": 64,
+    "protocol": 6,
+    "is_fragment": false
+  },
+  "tcp": {
+    "src_port": 40000,
+    "dst_port": 80,
+    "seq": 1000,
+    "ack": 2000,
+    "data_offset": 5,
+    "flags": [
+      "PSH",
+      "ACK"
+    ],
+    "window": 8192,
+    "payload_len": 42,
+    "payload_b64": "R0VUIC9pbmRleC5odG1sIEhUVFAvMS4xDQpIb3N0OiB2aWN0aW0NCg0K"
+  },
+  "udp": null,
+  "app": {
+    "kind": "request",
+    "method": "GET",
+    "uri": "/index.html",
+    "version": "HTTP/1.1",
+    "status_code": null,
+    "reason": null,
+    "headers": [
+      [
+        "Host",
+        "victim"
+      ]
+    ],
+    "body_len": 0,
+    "body_b64": "",
+    "incomplete": false
+  },
+  "decode": {
+    "status": "ok",
+    "reasons": [],
+    "uri": {
+      "value": "/index.html",
+      "rule": "F1+F4",
+      "status": "ok",
+      "reasons": []
+    },
+    "query": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_form": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "body_text": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    },
+    "mime": {
+      "value": null,
+      "rule": null,
+      "status": "not_applicable",
+      "reasons": []
+    }
+  },
+  "preprocess": {
+    "status": "valid",
+    "action": "forwarded",
+    "reasons": [],
+    "transport_proto": "TCP",
+    "app_proto": "HTTP",
+    "src_ip": "10.10.0.10",
+    "dst_ip": "10.20.0.10",
+    "dns_names": [],
+    "http_host": "victim",
+    "http_header_names": [
+      "host"
+    ],
+    "path": "/index.html",
+    "query_string": null,
+    "ts_usec": 1790553600000000
+  },
+  "flow": {
+    "flow_id": 1,
+    "direction": "forward",
+    "state": "ESTABLISHED",
+    "reasons": []
+  }
+}
+
+[5] KẾT QUẢ — flows.jsonl
+------------------------------------------------------------------------------
+flows.jsonl — 1 dòng, mỗi dòng một flow record  (md5 69b8dceb24e973be7efd85baef3ae3c6)
+
+-- dòng 1/1 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "flow_id": 1,
+  "protocol": "TCP",
+  "application_protocol": "HTTP",
+  "endpoint_a": {
+    "ip": "10.10.0.10",
+    "port": 40000
+  },
+  "endpoint_b": {
+    "ip": "10.20.0.10",
+    "port": 80
+  },
+  "start_time": "2026-09-28T00:00:00.000000Z",
+  "last_seen": "2026-09-28T00:00:00.000000Z",
+  "close_time": "2026-09-28T00:00:00.000000Z",
+  "start_time_usec": 1790553600000000,
+  "last_seen_usec": 1790553600000000,
+  "duration_usec": 0,
+  "packet_count": 1,
+  "byte_count": 96,
+  "forward_packet_count": 1,
+  "forward_byte_count": 96,
+  "backward_packet_count": 0,
+  "backward_byte_count": 0,
+  "payload_byte_count": 42,
+  "syn_count": 0,
+  "ack_count": 1,
+  "fin_count": 0,
+  "rst_count": 0,
+  "state": "ESTABLISHED",
+  "midstream": true,
+  "close_reason": "end_of_run",
+  "mails": [],
+  "reasons": []
+}
+
+[6] KẾT QUẢ — detections.jsonl
+------------------------------------------------------------------------------
+detections.jsonl — 2 dòng, mỗi dòng một Detection Event  (md5 521250140cf202f1d6299a811e567e3b)
+
+-- dòng 1/2 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "timestamp": "2026-09-28T00:00:00.000000Z",
+  "packet_id": 1,
+  "sid": 1000001,
+  "rev": 1,
+  "msg": "R1 GET offset0 depth3 (khop)",
+  "priority": null,
+  "classtype": null,
+  "src_ip": "10.10.0.10",
+  "src_port": 40000,
+  "dst_ip": "10.20.0.10",
+  "dst_port": 80,
+  "protocol": "TCP",
+  "application_protocol": "HTTP",
+  "flow_id": 1,
+  "match": {
+    "contents": [
+      {
+        "pattern": "GET",
+        "data": "GET",
+        "offset": 0,
+        "end": 3,
+        "nocase": false
+      }
+    ],
+    "options": []
+  }
+}
+-- dòng 2/2 ------------------------------------------------------------------
+{
+  "schema_version": 1,
+  "timestamp": "2026-09-28T00:00:00.000000Z",
+  "packet_id": 1,
+  "sid": 1000005,
+  "rev": 1,
+  "msg": "R5 HTTP offset10 depth12 (khop)",
+  "priority": null,
+  "classtype": null,
+  "src_ip": "10.10.0.10",
+  "src_port": 40000,
+  "dst_ip": "10.20.0.10",
+  "dst_port": 80,
+  "protocol": "TCP",
+  "application_protocol": "HTTP",
+  "flow_id": 1,
+  "match": {
+    "contents": [
+      {
+        "pattern": "HTTP",
+        "data": "HTTP",
+        "offset": 16,
+        "end": 20,
+        "nocase": false
+      }
+    ],
+    "options": []
+  }
+}
+
+[7] GHI CHÚ
+------------------------------------------------------------------------------
+Bản gốc một-dòng-một-bản-ghi nằm trong các tệp .jsonl cùng thư mục; mục
+KẾT QUẢ ở trên là chính các tệp đó in nhiều dòng, không sửa giá trị nào.
+Kịch bản, yêu cầu được kiểm chứng và điều kiện dừng: README.md cùng thư mục.
+Test case nhiều ca thì mục LỆNH CHẠY LẠI xếp theo tên tệp; thứ tự của lần chạy
+gốc đọc trong run.log.
+Tệp này do script ghép lại từ các tệp đã commit, nên sinh lại luôn ra kết quả
+giống từng byte:
+    python3 tests/tools/make_evidence.py TEST/BT3/TC-10_offset-depth
+    python3 tests/tools/make_evidence.py --check TEST/BT3/TC-10_offset-depth
