@@ -154,6 +154,75 @@ def _option_hits(rule, view):
                  for name, raw in rule.options if name in event_value)
 
 
+# ---- bước 5: content (Requirement 9, 10, 11; ADR-35)
+
+def _window(spec, length, prev_end):
+    """(start, end) của vùng tìm content `spec`; vị trí hợp lệ i thoả start <= i, i + n <= end.
+
+    Mốc tính trước rồi mới kẹp về 0 (9.7): đầu cuối cửa sổ cố định ở base+depth/within, không trượt.
+    Content đầu tiên có `distance`/`within` thì prev_end = 0 (10.6).
+    """
+    if spec.relative:
+        base = prev_end + (spec.distance or 0)
+        stop = base + spec.within if spec.within is not None else length
+    else:
+        base = spec.offset or 0
+        stop = base + spec.depth if spec.depth is not None else length
+    return max(0, base), min(stop, length)
+
+
+def _positions(spec, pattern, hay, prev_end):
+    """Mọi vị trí khớp hợp lệ của content, tăng dần (`pattern`/`hay` đã hạ chữ nếu nocase)."""
+    start, end = _window(spec, len(hay), prev_end)
+    if start >= len(hay) or end <= start:            # 9.6; `end <= start` cũng chặn `find` hiểu end âm
+        return
+    i = hay.find(pattern, start, end)
+    while i != -1:
+        yield i
+        i = hay.find(pattern, i + 1, end)
+
+
+def _solve(items, k, prev_end, failed, chosen):
+    """Quay lui: chọn vị trí cho content k rồi k+1...; `chosen` giữ lời giải trái nhất khi trả True.
+
+    `items[k]` = (spec, pattern, hay). `failed` nhớ trạng thái đã thử hết mà không ra lời giải (ADR-35):
+    - content tuyệt đối không phụ thuộc prev_end -> nhớ theo k;
+    - content tương đối có `within` -> nhớ theo (k, prev_end);
+    - content tương đối không `within`: prev_end lớn hơn chỉ làm cửa sổ co lại (đầu cuối cố định ở hết payload)
+      nên chỉ cần nhớ prev_end nhỏ nhất đã hỏng, mọi prev_end >= nó đều hỏng.
+    """
+    if k == len(items):
+        return True
+    spec, pattern, hay = items[k]
+    shrinking = spec.relative and spec.within is None
+    key = k if shrinking else (k, prev_end if spec.relative else None)
+    if key in failed and (not shrinking or prev_end >= failed[key]):
+        return False
+    for i in _positions(spec, pattern, hay, prev_end):
+        chosen.append(i)
+        if _solve(items, k + 1, i + len(pattern), failed, chosen):
+            return True
+        chosen.pop()
+    failed[key] = min(failed.get(key, prev_end), prev_end)
+    return False
+
+
+def content_hits(contents, payload):
+    """Tuple ContentHit của lời giải trái nhất, hoặc None nếu không đặt được."""
+    if not payload:
+        return None                                  # 9.5, 11.3
+    lowered = payload.lower()                        # bytes.lower chỉ đổi A-Z (9.2)
+    items = [(c, c.pattern.lower(), lowered) if c.nocase else (c, c.pattern, payload)
+             for c in contents]
+    if any(pattern not in hay for _, pattern, hay in items):
+        return None                                  # có content không xuất hiện đâu cả: khỏi quay lui
+    chosen = []
+    if not _solve(items, 0, 0, {}, chosen):
+        return None
+    return tuple(ContentHit(c.pattern, payload[i:i + len(c.pattern)], i, i + len(c.pattern), c.nocase)
+                 for c, i in zip(contents, chosen))
+
+
 # ---- khung match
 
 def match(rule, view, counters):
@@ -164,4 +233,10 @@ def match(rule, view, counters):
     if not (flow_matches(rule.flow, view) and flags_matches(rule.flags, view)
             and dsize_matches(rule.dsize, view)):
         return None
-    return MatchResult(contents=(), options=_option_hits(rule, view))
+    hits = ()
+    if rule.contents:
+        _bump(counters, "content_checks")
+        hits = content_hits(rule.contents, view.payload)
+        if hits is None:
+            return None
+    return MatchResult(contents=hits, options=_option_hits(rule, view))

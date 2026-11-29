@@ -228,3 +228,83 @@ def test_option_hits_follow_rule_order_with_event_values():
     assert [(o.name, o.rule, o.event) for o in result.options] == [
         ("flags", "+A", ["ACK", "PSH"]), ("dsize", ">0", 2),
         ("flow", "to_server", {"direction": "forward", "state": "ESTABLISHED"})]
+
+
+# ---- 5.4 content
+
+import time
+
+
+def hits(rule_body, payload):
+    """[(offset, end)] của các content, hoặc None nếu không khớp."""
+    result, _ = run(f"alert tcp any any -> any any ({rule_body} sid:1;)", view(payload=payload))
+    return None if result is None else [(h.offset, h.end) for h in result.contents]
+
+
+def test_empty_payload_is_no_match_and_counts_check():
+    result, c = run('alert tcp any any -> any any (content:"a"; sid:1;)', view(payload=b""))
+    assert result is None and c["content_checks"] == 1
+
+
+def test_case_sensitive_by_default_and_nocase_ascii_only():
+    assert hits('content:"get";', b"GET /") is None
+    assert hits('content:"get"; nocase;', b"GET /") == [(0, 3)]
+
+
+def test_nocase_hit_keeps_real_payload_bytes():
+    result, _ = run('alert tcp any any -> any any (content:"get"; nocase; sid:1;)', view(payload=b"xGeT"))
+    h = result.contents[0]
+    assert (h.pattern, h.data, h.offset, h.end) == (b"get", b"GeT", 1, 4)
+
+
+def test_offset_at_or_beyond_payload_length_is_no_match():
+    assert hits('content:"a"; offset:3;', b"aaa") is None
+    assert hits('content:"a"; offset:2;', b"aaa") == [(2, 3)]
+
+
+def test_depth_window_counts_from_offset():
+    assert hits('content:"cd"; offset:1; depth:3;', b"abcdef") == [(2, 4)]
+    assert hits('content:"de"; offset:1; depth:3;', b"abcdef") is None
+
+
+def test_negative_offset_window_end_stays_fixed():
+    # offset:-3; depth:5 -> cửa sổ [-3, 2) -> chỉ xét byte 0 và 1
+    assert hits('content:"b"; offset:-3; depth:5;', b"abcdef") == [(1, 2)]
+    assert hits('content:"c"; offset:-3; depth:5;', b"abcdef") is None
+
+
+def test_two_plain_contents_match_in_any_order():
+    assert hits('content:"cd"; content:"ab";', b"abcd") == [(2, 4), (0, 2)]
+
+
+def test_first_content_distance_counts_from_payload_start():
+    assert hits('content:"c"; distance:2;', b"abcd") == [(2, 3)]
+    assert hits('content:"b"; distance:2;', b"abcd") is None
+
+
+def test_within_retries_earlier_occurrence_of_first_content():
+    payload = b"GET xxxxxxxx GET ../"
+    assert hits('content:"GET"; content:"../"; within:6;', payload) == [(13, 16), (17, 20)]
+
+
+def test_distance_negative_and_within():
+    assert hits('content:"ab"; content:"b"; distance:-1; within:1;', b"abz") == [(0, 2), (1, 2)]
+    assert hits('content:"ab"; content:"z"; distance:-1; within:1;', b"abz") is None
+
+
+def test_leftmost_solution_is_reported():
+    assert hits('content:"a"; content:"b"; distance:0;', b"ababab") == [(0, 1), (1, 2)]
+
+
+def test_pathological_backtracking_is_fast():
+    body = 'content:"a"; content:"a"; distance:0; content:"a"; distance:0; content:"b"; distance:0;'
+    start = time.perf_counter()
+    assert hits(body, b"a" * 4096) is None
+    assert time.perf_counter() - start < 1.0
+
+
+def test_pathological_with_within_is_fast():
+    body = 'content:"a"; content:"a"; within:4000; content:"a"; within:4000; content:"a"; within:4000; content:"b"; within:4000;'
+    start = time.perf_counter()
+    assert hits(body, b"a" * 4096) is None
+    assert time.perf_counter() - start < 1.0
