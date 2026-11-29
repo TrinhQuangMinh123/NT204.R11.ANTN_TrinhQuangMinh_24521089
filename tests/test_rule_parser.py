@@ -97,8 +97,8 @@ def test_header_any_single_and_slash_edges():
 
 
 def test_options_keep_order_and_raw_text():
-    rule = parse('alert tcp any any -> any 80 (msg:"a;b"; nocase; sid:1;)').rule
-    assert rule.options == (("msg", '"a;b"'), ("nocase", None), ("sid", "1"))
+    rule = parse('alert tcp any any -> any 80 (msg:"a;b"; rev:2; sid:1;)').rule
+    assert rule.options == (("msg", '"a;b"'), ("rev", "2"), ("sid", "1"))
     assert isinstance(rule.options, tuple)
 
 
@@ -115,3 +115,59 @@ def test_spaces_and_empty_options_are_tolerated():
 def test_huge_numbers_do_not_crash():
     out = hdr("alert tcp any 1" + "0" * 5000 + " -> any 80")
     assert out.status == "invalid"
+
+
+# ---------------------------------------------------------------- 2.2 nhận dạng rule
+
+def opts(options):
+    return parse(f"{GOOD} ({options})")
+
+
+def test_identification_options_are_read():
+    rule = opts(r'msg:"Say \"hi\"\; ok"; sid:1000001; rev:3; priority:2; classtype:web-application-attack;').rule
+    assert (rule.sid, rule.rev, rule.priority) == (1000001, 3, 2)
+    assert rule.msg == 'Say "hi"; ok'
+    assert rule.classtype == "web-application-attack"
+
+
+def test_missing_rev_and_msg_are_none_but_valid():
+    out = opts("sid:5;")
+    assert out.status == "valid"
+    rule = out.rule
+    assert (rule.sid, rule.rev, rule.msg, rule.priority, rule.classtype) == (5, None, None, None, None)
+
+
+def test_unknown_keyword_is_unsupported_and_named():
+    out = opts('msg:"x"; pcre:"/a/"; sid:1;')
+    assert out.status == "unsupported" and "pcre" in out.reason
+
+
+def test_unsupported_plus_invalid_is_invalid():
+    out = opts('pcre:"/a/";')                     # thiếu sid
+    assert out.status == "invalid" and out.reason == "thiếu sid"
+
+
+@pytest.mark.parametrize("options, word", [
+    ("sid:0;", "sid"),
+    ("sid:x;", "'x'"),
+    ("sid:-1;", "'-1'"),
+    ("sid;", "sid"),
+    ("sid:1; sid:2;", "hai lần"),
+    ("sid:1; rev:0;", "rev"),
+    ("sid:1; rev:1; rev:2;", "hai lần"),
+    ("sid:1; priority:abc;", "priority"),
+    ("sid:1; msg:abc;", "nháy kép"),
+    ("sid:1; msg:\"abc;", "nháy"),
+    ("sid:1; msg:\"a\"; msg:\"b\";", "hai lần"),
+    ("sid:1; classtype:;", "classtype"),
+    ("sid:1; classtype:a; classtype:b;", "hai lần"),
+    ("sid:" + "9" * 40 + ";", "quá lớn"),
+])
+def test_identification_invalid(options, word):
+    out = opts(options)
+    assert out.status == "invalid" and word in out.reason, out.reason
+
+
+def test_option_names_in_reason_are_ascii_safe():
+    out = opts("sid:1; bad\x00name:1;")
+    assert out.status == "unsupported" and out.reason.isascii() and "\x00" not in out.reason

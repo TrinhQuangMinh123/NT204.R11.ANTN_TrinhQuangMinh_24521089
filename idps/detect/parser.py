@@ -202,6 +202,103 @@ def _parse_direction(token):
     return token
 
 
+# ---------------------------------------------------------------- bước 3: option
+
+def _backslashes_before(text, index):
+    """Số dấu `\\` liền ngay trước text[index]; lẻ nghĩa là ký tự đó bị thoát."""
+    count = 0
+    while index - count > 0 and text[index - count - 1] == "\\":
+        count += 1
+    return count
+
+
+def _unquote(raw, what):
+    """`"..."` -> phần giữa hai nháy (chưa giải mã thoát); thiếu nháy -> invalid."""
+    closed = (raw is not None and len(raw) >= 2 and raw[0] == '"' and raw[-1] == '"'
+              and _backslashes_before(raw, len(raw) - 1) % 2 == 0)
+    if not closed:
+        raise _invalid(f"{what} phải nằm trong nháy kép, nhận {_show(raw)}")
+    return raw[1:-1]
+
+
+def _unescape_text(inner):
+    """Bỏ dấu `\\` trước `"` `;` `\\` (đủ cho msg); `\\` trước ký tự khác giữ nguyên."""
+    out = []
+    i = 0
+    while i < len(inner):
+        if inner[i] == "\\" and i + 1 < len(inner) and inner[i + 1] in '";\\':
+            i += 1
+        out.append(inner[i])
+        i += 1
+    return "".join(out)
+
+
+def _positive_int(name, raw):
+    """sid / rev / priority: số nguyên dương (Requirement 5.1, 3.1)."""
+    if raw is None or not _is_uint(raw):
+        raise _invalid(f"{name} phải là số nguyên dương, nhận {_show(raw)}")
+    value = _to_int(raw, name)
+    if value == 0:
+        raise _invalid(f"{name} phải là số nguyên dương, nhận 0")
+    return value
+
+
+def _parse_sid(raw):
+    return _positive_int("sid", raw)
+
+
+def _parse_rev(raw):
+    return _positive_int("rev", raw)
+
+
+def _parse_priority(raw):
+    return _positive_int("priority", raw)
+
+
+def _parse_msg(raw):
+    return _unescape_text(_unquote(raw, "msg"))
+
+
+def _parse_classtype(raw):
+    if not raw:
+        raise _invalid("classtype rỗng")
+    return raw
+
+
+# tên option -> hàm đọc giá trị; tên ngoài bảng này là keyword ngoài phạm vi (3.3)
+_HANDLERS = {
+    "sid": _parse_sid,
+    "rev": _parse_rev,
+    "priority": _parse_priority,
+    "msg": _parse_msg,
+    "classtype": _parse_classtype,
+}
+# option chỉ được xuất hiện một lần (Requirement 5.8)
+_UNIQUE = {"sid", "rev", "msg", "priority", "classtype", "flow", "flags", "dsize"}
+
+
+def _read_options(found, options):
+    """Duyệt option theo thứ tự rule, trả {tên: giá trị} của những option đọc được."""
+    values = {}
+    seen = set()
+    for name, raw in options:
+        handler = _HANDLERS.get(name)
+        if handler is None:
+            found.unsupported.append(f"keyword {_show(name)}")   # ghi rồi duyệt tiếp (3.3)
+            continue
+        if name in _UNIQUE:
+            if name in seen:
+                found.invalid.append(f"option {name} xuất hiện hai lần")
+                continue
+            seen.add(name)
+        value = found.run(handler, raw)
+        if value is not None:
+            values[name] = value
+    if "sid" not in seen:
+        found.invalid.append("thiếu sid")
+    return values
+
+
 # ---------------------------------------------------------------- hàm vào
 
 def parse_rule(text, file, line):
@@ -238,6 +335,8 @@ def _parse(text, file, line):
     dst_addr = found.run(_parse_addr, tokens[5])
     dst_ports = found.run(_parse_port, tokens[6])
 
+    values = _read_options(found, options)
+
     verdict = found.outcome()
     if verdict is not None:
         return verdict
@@ -245,4 +344,5 @@ def _parse(text, file, line):
         order=0, file=file, line=line, action=action, protocol=protocol,
         src_addr=src_addr, src_ports=src_ports, direction=direction,
         dst_addr=dst_addr, dst_ports=dst_ports, options=tuple(options),
-        sid=0))                    # tạm: task 2.2 đọc sid thật từ option
+        sid=values["sid"], rev=values.get("rev"), priority=values.get("priority"),
+        msg=values.get("msg"), classtype=values.get("classtype")))
