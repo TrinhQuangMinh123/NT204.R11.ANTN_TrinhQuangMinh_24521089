@@ -160,3 +160,71 @@ def test_rule_without_flow_ignores_flow_context():
 def test_flow_ignores_tcp_flags():
     assert run(FLOW_NOT, view(flags=("ACK",), flow=ctx(state="HANDSHAKE")))[0] is not None
     assert run(FLOW_EST, view(flags=("SYN",), flow=ctx(state="ESTABLISHED")))[0] is not None
+
+
+# ---- 5.3 flags, dsize
+
+def flags_rule(spec):
+    return f"alert tcp any any -> any any (flags:{spec}; sid:1;)"
+
+
+def test_flags_exact_rejects_extra_flag():
+    assert run(flags_rule("S"), view(flags=("SYN", "ACK")))[0] is None
+    assert run(flags_rule("S"), view(flags=("SYN",)))[0] is not None
+
+
+def test_flags_plus_allows_extra_flags():
+    assert run(flags_rule("+S"), view(flags=("SYN", "ACK")))[0] is not None
+    assert run(flags_rule("+SA"), view(flags=("SYN",)))[0] is None
+
+
+def test_flags_star_needs_at_least_one():
+    assert run(flags_rule("*FR"), view(flags=("ACK",)))[0] is None
+    assert run(flags_rule("*FR"), view(flags=("ACK", "RST")))[0] is not None
+
+
+def test_flags_mask_ignores_listed_flags():
+    assert run(flags_rule("SA,CE"), view(flags=("SYN", "ACK", "ECE")))[0] is not None
+    assert run(flags_rule("SA,CE"), view(flags=("SYN", "ACK", "PSH")))[0] is None
+
+
+def test_flags_zero_means_no_flags():
+    assert run(flags_rule("0"), view(flags=()))[0] is not None
+    assert run(flags_rule("0"), view(flags=("ACK",)))[0] is None
+
+
+def test_flags_letters_map_to_event_names():
+    from idps.detect.matcher import FLAG_NAMES
+    assert FLAG_NAMES == {"F": "FIN", "S": "SYN", "R": "RST", "P": "PSH",
+                          "A": "ACK", "U": "URG", "C": "CWR", "E": "ECE"}
+    for letter, name in FLAG_NAMES.items():           # từng chữ cái khớp đúng một tên cờ
+        assert run(flags_rule(letter), view(flags=(name,)))[0] is not None, letter
+
+
+def test_flags_rule_on_udp_is_no_match():
+    assert run(flags_rule("S"), view("UDP"))[0] is None
+
+
+def test_dsize_operators():
+    def hit(spec, n):
+        rule = f"alert tcp any any -> any any (dsize:{spec}; sid:1;)"
+        return run(rule, view(payload=b"x" * n))[0] is not None
+    assert hit("5", 5) and not hit("5", 6)
+    assert hit("<5", 4) and not hit("<5", 5)
+    assert hit(">5", 6) and not hit(">5", 5)
+    assert hit("10<>20", 10) and hit("10<>20", 20) and not hit("10<>20", 21) and not hit("10<>20", 9)
+
+
+def test_dsize_missing_payload_len_is_no_match():
+    event = {"schema_version": 2, "network_proto": "IPv4", "transport_proto": "TCP",
+             "src_ip": "10.0.0.1", "dst_ip": "10.0.0.2", "src_port": 1, "dst_port": 2,
+             "tcp": {"flags": ["ACK"]}}
+    assert match(mk("alert tcp any any -> any any (dsize:0; sid:1;)"), make_view(event, None), {}) is None
+
+
+def test_option_hits_follow_rule_order_with_event_values():
+    rule = "alert tcp any any -> any any (flags:+A; dsize:>0; flow:to_server; sid:1;)"
+    result, _ = run(rule, view(flags=("PSH", "ACK"), payload=b"ab", flow=ctx()))
+    assert [(o.name, o.rule, o.event) for o in result.options] == [
+        ("flags", "+A", ["ACK", "PSH"]), ("dsize", ">0", 2),
+        ("flow", "to_server", {"direction": "forward", "state": "ESTABLISHED"})]

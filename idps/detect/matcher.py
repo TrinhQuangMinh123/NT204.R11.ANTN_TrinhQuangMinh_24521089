@@ -106,6 +106,54 @@ def flow_matches(spec, view):
     return spec.state is None or _state_ok(spec, view)
 
 
+# ---- bước 3, 4: flags, dsize (Requirement 12)
+
+# Chữ cái cờ của Snort (rule) -> tên cờ trong event bài 1 (idps/decode/tcp.py: TCP_FLAGS).
+FLAG_NAMES = {"F": "FIN", "S": "SYN", "R": "RST", "P": "PSH",
+              "A": "ACK", "U": "URG", "C": "CWR", "E": "ECE"}
+
+
+def flags_matches(spec, view):
+    if spec is None:
+        return True
+    if view.proto != "tcp" or view.flags is None:
+        return False                                 # 12.3, 12.5
+    want = {FLAG_NAMES[ch] for ch in spec.flags}
+    if spec.mode == "all":                           # `+`: có đủ, thừa cờ khác không sao
+        return want <= view.flags
+    if spec.mode == "any":                           # `*`: có ít nhất một
+        return bool(want & view.flags)
+    mask = {FLAG_NAMES[ch] for ch in spec.mask}
+    return (view.flags - mask) == want               # đúng bằng; `0` thì want rỗng
+
+
+def dsize_matches(spec, view):
+    if spec is None:
+        return True
+    n = view.payload_len
+    if n is None:
+        return False                                 # 12.5
+    if spec.op == "eq":
+        return n == spec.a
+    if spec.op == "lt":
+        return n < spec.a
+    if spec.op == "gt":
+        return n > spec.a
+    return spec.a <= n <= spec.b                     # `N<>M`, biên bao gồm
+
+
+def _option_hits(rule, view):
+    """Giá trị rule + giá trị event của flow/flags/dsize, theo thứ tự trong rule (Requirement 14.5)."""
+    event_value = {
+        "flow": lambda: None if view.flow is None else
+                {"direction": view.flow.get("direction"), "state": view.flow.get("state")},
+        "flags": lambda: sorted(view.flags or ()),
+        "dsize": lambda: view.payload_len,
+    }
+    return tuple(OptionHit(name, raw, event_value[name]())
+                 for name, raw in rule.options if name in event_value)
+
+
 # ---- khung match
 
 def match(rule, view, counters):
@@ -113,6 +161,7 @@ def match(rule, view, counters):
     if not header_matches(rule, view):
         _bump(counters, "header_rejects")
         return None
-    if not flow_matches(rule.flow, view):
+    if not (flow_matches(rule.flow, view) and flags_matches(rule.flags, view)
+            and dsize_matches(rule.dsize, view)):
         return None
-    return MatchResult(contents=(), options=())
+    return MatchResult(contents=(), options=_option_hits(rule, view))
