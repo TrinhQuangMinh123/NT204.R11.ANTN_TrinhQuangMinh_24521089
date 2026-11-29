@@ -99,10 +99,19 @@ def tc06():
     ]
 
 
+def tc07():
+    """TC-07 header không khớp: một gói TCP tới :80 mang chuỗi "secret". Mọi rule của TC đều
+    có cổng 80 ở một đầu nên Indexer vẫn trả chúng; IP/chiều lệch thì bị loại ở bước header."""
+    segment = tcp(b"POST /login HTTP/1.1\r\n\r\nsecret=1", sport=CLIENT_PORT,
+                  dport=SERVER_PORT, flags=PSH_ACK)
+    return [("tcp-secret", ethernet(ip(IP_ATTACKER, IP_VICTIM, segment)), 0)]
+
+
 # Tên thư mục -> (hàm dựng). Thêm TC mới = thêm một dòng.
 CASES = {
     "TC-05": ("TC-05_direction", tc05),
     "TC-06": ("TC-06_indexer", tc06),
+    "TC-07": ("TC-07_header-mismatch", tc07),
 }
 
 
