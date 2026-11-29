@@ -71,7 +71,8 @@ xoá lúc khởi động. Kiểm chứng: tắt `idps` thì `curl` từ attacker
 | `debian:13-slim` (image `attacker`, `victim`) | `lab/attacker/Dockerfile`, `lab/victim/Dockerfile` |
 
 Mọi parser (Ethernet, IPv4, TCP, UDP, HTTP, DNS, SMTP) đều tự viết bằng `struct` và phép so sánh biên,
-không dùng thư viện bóc tách nào.
+không dùng thư viện bóc tách nào. Bài 3 cũng vậy: bộ đọc rule Snort (`idps/detect/parser.py`) tự viết, một lượt,
+không regex, không thêm dependency nào vào `requirements.txt`.
 
 ### 2.4 Bố cục mã nguồn
 
@@ -86,9 +87,21 @@ idps/process/           decoder.py → preprocessor.py → flow.py: ba module b�
                         reassembly.py (gom byte pha DATA của SMTP). KHÔNG import capture/decode
 idps/output/jsonl.py    ghi JSON Lines, flush từng dòng — dùng cho cả event và flow record
 idps-config.json        ngưỡng và giới hạn của bài 2; ghi đè bằng `--config` / `--set`
-tests/                  823 test; tests/tools/ sinh PCAP lỗi và `ket-qua.txt` của các test case
+idps/detect/            tầng phát hiện bài 3, chỉ import `idps.core` + thư viện chuẩn:
+  rule.py               Rule Object bất biến (frozen dataclass)
+  parser.py             một dòng rule Snort → Rule hoặc lỗi có phân loại (không ném)
+  loader.py             đọc `*.rules`: bỏ comment, nối dòng `\`, áp `disabled_files`/`disabled_sids`
+  repository.py         Indexer: chọn rule ứng viên theo giao thức + cổng, khỏi duyệt cả bộ
+  view.py               EventView: phần event v2 mà tầng phát hiện cần, trường hỏng → None
+  matcher.py            một rule × một event: header → flow → flags → dsize → content
+  detection.py          một lần khớp → một Detection Event (16 khoá)
+  engine.py             DetectionEngine (EventSink): nối các bước trên cho mỗi event
+tests/                  1106 test; tests/tools/ sinh PCAP lỗi (`make_bad_pcaps.py`), PCAP bài 3
+                        (`make_bt3_pcaps.py`) và `ket-qua.txt` (`make_evidence.py`)
 TEST/Bai-tap-01/        bằng chứng test bài 1: 13 TC + 1 E2E, mỗi test case một thư mục
 TEST/Bai-tap-02/        bằng chứng test bài 2: T01…T14, mỗi test case một thư mục
+TEST/BT3/               bằng chứng test bài 3: TC-01…TC-14 (tên `BT3` chứ không phải `Bai-tap-03`
+                        vì PDF đề §10 đặt đúng tên thư mục này)
 ```
 
 Một frame vào, **đúng một** dòng JSON ra — kể cả khi packet hỏng hay không nhận ra giao thức; lúc đó
@@ -143,15 +156,36 @@ docker compose exec -T idps cat /tmp/live.jsonl > live.jsonl
 là `/app`, tức gốc repo qua bind mount, nên bỏ cờ này thì lần chạy live ghi `flows.jsonl` thẳng vào
 repo.
 
+Phát hiện theo rule Snort (bài 3): không có `rules.files` thì không dựng engine và đầu ra y hệt bài 2.
+Có rule thì thêm `--detection-output` (mặc định `detections.jsonl` trong thư mục làm việc, nên **luôn
+truyền cờ này**) — mỗi lần khớp ghi một Detection Event. Ba khoá cấu hình mới, đều là danh sách
+(`--set` lặp lại được, giá trị cách nhau bằng dấu phẩy): `rules.files`, `rules.disabled_files`,
+`rules.disabled_sids`; giá trị sai kiểu (ví dụ `rules.disabled_sids=abc`) → exit 1.
+
+```sh
+docker compose run --rm idps-offline python main.py --pcap TEST/BT3/TC-09_nocase/input.pcap \
+    -o <out.jsonl> --flow-output <flows.jsonl> --detection-output <detections.jsonl> \
+    --set rules.files=TEST/BT3/TC-09_nocase/local.rules
+```
+
+`--check-rules` chỉ nạp và kiểm rule, không đọc packet (không cần `--pcap`); luôn exit 0 kể cả khi có
+rule hỏng, rule hỏng được báo ở stderr. `--rule-report <file>` ghi mỗi rule một dòng JSON (hợp lệ hay
+không, lý do):
+
+```sh
+docker compose run --rm idps-offline python main.py --check-rules \
+    --rule-report <rule-report.jsonl> --set rules.files=TEST/BT3/TC-02_invalid-syntax/local.rules
+```
+
 Bộ test:
 
 ```sh
-docker compose run --rm idps-offline python -m pytest -q      # 823 passed
+docker compose run --rm idps-offline python -m pytest -q      # 1106 passed
 ```
 
 ### 2.6 Chạy lại một test case
 
-Mỗi test case là một thư mục con của `TEST/Bai-tap-01/` (bài 1) hoặc `TEST/Bai-tap-02/` (bài 2), gồm
+Mỗi test case là một thư mục con của `TEST/Bai-tap-01/` (bài 1) `TEST/Bai-tap-02/` (bài 2) hoặc `TEST/BT3/` (bài 3), gồm
 `input*.pcap` (đầu vào đã commit), `output*.jsonl`, `flows*.jsonl`, `run.log`, `ket-qua.txt`
 (bản ghi kết quả dạng văn bản để đọc trực tiếp) và `README.md` mô tả kịch bản + cách tái hiện. Chạy lại
 một test case là chạy lại đúng file PCAP đó và so sánh — kết quả phải giống **từng byte**:
@@ -189,10 +223,39 @@ done
 git status --short TEST/Bai-tap-02/     # rỗng  →  cả 30 tệp khớp từng byte
 ```
 
+Bài 3: mỗi TC có `*.rules`; TC-05…TC-14 có thêm `input.pcap` (chạy engine), TC-01…TC-04 không có (chạy
+`--check-rules`). Stdout và stderr gộp `2>&1` **trong** container rồi mới ra `run.log`, dòng cuối là `exit=<mã>`.
+Chạy riêng một TC thì xem mục LỆNH CHẠY LẠI trong `ket-qua.txt` của nó; chạy cả 14:
+
+```sh
+export HOST_UID=$(id -u) HOST_GID=$(id -g)
+for TC in TEST/BT3/TC-*; do
+    rules=$(ls $TC/*.rules | paste -sd,)
+    if [ -f $TC/input.pcap ]; then
+        args="--pcap $TC/input.pcap -o $TC/output.jsonl --flow-output $TC/flows.jsonl --detection-output $TC/detections.jsonl"
+    else
+        args="--check-rules"; [ -f $TC/rule-report.jsonl ] && args="$args --rule-report $TC/rule-report.jsonl"
+    fi
+    extra=""; case $TC in *TC-01_*) extra="--set rules.disabled_files=$TC/off.rules --set rules.disabled_sids=1000002";; esac
+    docker compose run --rm -T idps-offline sh -c "python main.py $args --set rules.files=$rules $extra 2>&1" > /tmp/raw.log 2>&1; code=$?
+    grep -v '^ *Container ' /tmp/raw.log > $TC/run.log; echo "exit=$code" >> $TC/run.log
+done
+git status --short TEST/BT3/            # rỗng  →  mọi tệp khớp từng byte
+```
+
+`input.pcap` của TC-05…TC-14 do `tests/tools/make_bt3_pcaps.py` dựng (tất định, không cần Docker):
+
+```sh
+python3 tests/tools/make_bt3_pcaps.py --check          # chỉ in sha256 từng TC, không ghi
+python3 tests/tools/make_bt3_pcaps.py --out-dir tmp/bt3 TC-05   # dựng một TC ra thư mục khác để so
+python3 tests/tools/make_bt3_pcaps.py                  # ghi đè input.pcap của mọi TC trong TEST/BT3/
+```
+
 Sinh lại `ket-qua.txt` sau khi chạy lại (chỉ đọc các tệp đã có, không cần Docker):
 
 ```sh
-python3 tests/tools/make_evidence.py        # ghi lại ket-qua.txt của cả 28 test case
+python3 tests/tools/make_evidence.py        # ghi lại ket-qua.txt của cả 42 test case
+python3 tests/tools/make_evidence.py --check TEST/Bai-tap-01 TEST/Bai-tap-02 TEST/BT3   # mỗi TC một dòng `khớp`
 ```
 
 `live.jsonl` của `E2E-01` là ngoại lệ duy nhất không tái sinh được bằng lệnh trên: nó đến từ một lần bắt
@@ -207,10 +270,11 @@ gói trực tiếp, nên nhãn thời gian và số hiệu cổng của lần ch
 | 2 | Parser TCP, UDP | ☑ | `idps/decode/tcp.py`, `udp.py` (và `ethernet.py`, `ipv4.py` bên dưới); TC-01, TC-02, TC-03 |
 | 3 | Parser DNS, HTTP | ☑ | `idps/decode/http.py`, `dns.py`, thêm `smtp.py` ngoài yêu cầu; TC-04…TC-08, TC-09, TC-10, TC-13 |
 | 4 | Trích xuất feature | ☑ | bài 2: `idps/process/decoder.py` (giải mã), `preprocessor.py` (kiểm tra + chuẩn hoá), `flow.py` (gom flow, thống kê packet/byte/cờ theo chiều); 14 test case trong `TEST/Bai-tap-02/`. Đặc trưng riêng của từng luật phát hiện thì bài sau thêm |
-| 5 | Phát hiện port scan | ☐ | bài sau |
-| 6 | Cảnh báo và ghi log | ☐ | bài sau; bài 1 đã có bộ ghi JSON Lines `idps/output/jsonl.py` |
-| 7 | Chức năng chặn (IPS) | ☐ | bài sau; sẽ cần thêm capability `NET_ADMIN` cho cảm biến |
-| 8 | Test cases | ☑ | bài 1: 14 test case trong `TEST/Bai-tap-01/` (13 TC + 1 E2E) · bài 2: 14 test case trong `TEST/Bai-tap-02/` (T01…T14) |
+| 5 | Phát hiện theo rule (signature) | ☑ | bài 3: engine rule Snort `idps/detect/` (header, `flow`, `flags`, `dsize`, `content` + `nocase`/`offset`/`depth`/`distance`/`within`); 14 test case trong `TEST/BT3/` |
+| 5b | Phát hiện port scan | ☐ | chưa làm: engine bài 3 so từng packet với rule, chưa có bộ đếm theo thời gian |
+| 6 | Cảnh báo và ghi log | ◐ | mới ghi Detection Event ra `--detection-output` (JSON Lines); chưa có kênh cảnh báo riêng hay mức độ ưu tiên xử lý |
+| 7 | Chức năng chặn (IPS) | ☐ | chưa làm (bài 3 chỉ phát hiện, không chặn); sẽ cần thêm capability `NET_ADMIN` cho cảm biến |
+| 8 | Test cases | ☑ | bài 1: 14 test case trong `TEST/Bai-tap-01/` (13 TC + 1 E2E) · bài 2: 14 test case trong `TEST/Bai-tap-02/` (T01…T14) · bài 3: 14 test case trong `TEST/BT3/` (TC-01…TC-14) |
 
 Packet lạ và packet hỏng cũng có bằng chứng riêng: TC-11 (`UNKNOWN` ở cả bốn tầng), TC-12 (10 loại lỗi,
 0 lỗi `internal`, exit 0), và ở bài 2 là T04/T06/T14 (byte không hợp lệ UTF-8, thiếu field, event hỏng —
@@ -230,7 +294,7 @@ event lên `schema_version` = 2 với ba khoá mới `decode`, `preprocess`, `fl
 
 ## 5. Kiểm thử
 
-Mỗi test case là một thư mục con trong `TEST/Bai-tap-01/` hoặc `TEST/Bai-tap-02/`, gồm mô tả kịch bản,
+Mỗi test case là một thư mục con trong `TEST/Bai-tap-01/`, `TEST/Bai-tap-02/` hoặc `TEST/BT3/`, gồm mô tả kịch bản,
 cách tái hiện, dữ liệu đầu vào, log/cảnh báo thu được và nhận xét kết quả. `ket-qua.txt` trong mỗi thư
 mục là bản ghi kết quả đọc được ngay, không phải chạy lại mới thấy.
 
