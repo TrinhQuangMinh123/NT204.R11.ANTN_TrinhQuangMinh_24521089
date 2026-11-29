@@ -246,5 +246,3 @@ Công cụ: **Claude Opus 5**. Mục đích sử dụng:
 - **Giải thích kiến thức nền** — cấu trúc header, TCP handshake, hành vi của các kiểu quét cổng, để
   hiểu *tại sao* code cần viết như vậy.
 
-**Cam kết:** AI đóng vai trò viết code, hỗ trợ tài liệu, và giải thích. Tôi tự viết lại mỗi file quan trọng, tự đọc hiểu và
-có thể giải thích từng dòng mã nguồn trong repo này.
