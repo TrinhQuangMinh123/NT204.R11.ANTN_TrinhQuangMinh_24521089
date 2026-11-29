@@ -95,3 +95,68 @@ def test_missing_ip_or_port_is_no_match_without_raising():
 def test_header_reject_does_not_count_content_check():
     result, c = run('alert tcp any any -> any 81 (content:"x"; sid:1;)', view(payload=b"x"))
     assert result is None and c.get("content_checks", 0) == 0 and c["header_rejects"] == 1
+
+
+# ---- 5.2 flow
+
+def ctx(direction="forward", state="ESTABLISHED", fwd=1, back=1):
+    return {"flow_id": 1, "direction": direction, "state": state,
+            "forward_packet_count": fwd, "backward_packet_count": back}
+
+
+FLOW_EST = "alert tcp any any -> any any (flow:to_server,established; sid:1;)"
+FLOW_NOT = "alert tcp any any -> any any (flow:not_established; sid:1;)"
+
+
+def test_tcp_handshake_is_not_established():
+    assert run(FLOW_EST, view(flow=ctx(state="HANDSHAKE")))[0] is None
+    assert run(FLOW_NOT, view(flow=ctx(state="HANDSHAKE")))[0] is not None
+
+
+def test_tcp_closing_and_midstream_established_are_established():
+    assert run(FLOW_EST, view(flow=ctx(state="CLOSING")))[0] is not None
+    assert run(FLOW_EST, view(flow=ctx(state="ESTABLISHED", fwd=1, back=0)))[0] is not None
+
+
+def test_tcp_closed_and_reset_are_not_established():
+    for state in ("CLOSED", "RESET"):
+        assert run(FLOW_NOT, view(flow=ctx(state=state)))[0] is not None
+        assert run(FLOW_EST, view(flow=ctx(state=state)))[0] is None
+
+
+def test_direction_to_client_needs_backward():
+    rule = "alert tcp any any -> any any (flow:to_client; sid:1;)"
+    assert run(rule, view(flow=ctx(direction="backward")))[0] is not None
+    assert run(rule, view(flow=ctx(direction="forward")))[0] is None
+
+
+def test_udp_established_by_packet_counts():
+    est = "alert udp any any -> any any (flow:established; sid:1;)"
+    not_est = "alert udp any any -> any any (flow:not_established; sid:1;)"
+    one_way = view("UDP", flow=ctx(state=None, fwd=1, back=0))
+    both = view("UDP", flow=ctx(state=None, fwd=1, back=1))
+    assert run(not_est, one_way)[0] is not None and run(est, one_way)[0] is None
+    assert run(est, both)[0] is not None and run(not_est, both)[0] is None
+
+
+def test_udp_missing_counters_is_no_match():
+    broken = ctx()
+    del broken["backward_packet_count"]
+    for rule in ("alert udp any any -> any any (flow:established; sid:1;)",
+                 "alert udp any any -> any any (flow:not_established; sid:1;)"):
+        assert run(rule, view("UDP", flow=broken))[0] is None
+
+
+def test_flow_rule_without_flow_context_is_no_match():
+    assert run(FLOW_EST, view(flow=None))[0] is None
+
+
+def test_rule_without_flow_ignores_flow_context():
+    rule = "alert tcp any any -> any any (sid:1;)"
+    assert run(rule, view(flow=None))[0] is not None
+    assert run(rule, view(flow=ctx(state="RESET")))[0] is not None
+
+
+def test_flow_ignores_tcp_flags():
+    assert run(FLOW_NOT, view(flags=("ACK",), flow=ctx(state="HANDSHAKE")))[0] is not None
+    assert run(FLOW_EST, view(flags=("SYN",), flow=ctx(state="ESTABLISHED")))[0] is not None

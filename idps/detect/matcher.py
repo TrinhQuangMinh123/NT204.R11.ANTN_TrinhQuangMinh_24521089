@@ -66,11 +66,53 @@ def header_matches(rule, view):
     return rule.direction == "<>" and _one_way(rule, d, s, dp, sp)     # chiều hoán đổi chỉ với `<>`
 
 
+# ---- bước 2: flow (Requirement 8, ADR-36)
+
+_ESTABLISHED = ("ESTABLISHED", "CLOSING")                # TCP established
+_NOT_ESTABLISHED = ("HANDSHAKE", "CLOSED", "RESET")
+
+
+def _count(ctx, key):
+    value = ctx.get(key)
+    return value if type(value) is int else None
+
+
+def _state_ok(spec, view):
+    """`established` / `not_established` theo bảng ánh xạ; thiếu dữ liệu -> False."""
+    want = spec.state == "established"
+    if view.proto == "tcp":
+        state = view.flow.get("state")
+        if state in _ESTABLISHED:
+            return want
+        return state in _NOT_ESTABLISHED and not want
+    if view.proto == "udp":
+        fwd = _count(view.flow, "forward_packet_count")
+        back = _count(view.flow, "backward_packet_count")
+        if fwd is None or back is None:
+            return False                             # 8.9
+        return (fwd > 0 and back > 0) == want
+    return False
+
+
+def flow_matches(spec, view):
+    if spec is None:
+        return True                                  # 8.4
+    if view.flow is None:
+        return False                                 # 8.5
+    if spec.direction is not None:
+        wanted = "forward" if spec.direction == "to_server" else "backward"
+        if view.flow.get("direction") != wanted:
+            return False
+    return spec.state is None or _state_ok(spec, view)
+
+
 # ---- khung match
 
 def match(rule, view, counters):
     """MatchResult nếu rule khớp event, `None` nếu không. Không ném với event thiếu trường."""
     if not header_matches(rule, view):
         _bump(counters, "header_rejects")
+        return None
+    if not flow_matches(rule.flow, view):
         return None
     return MatchResult(contents=(), options=())
