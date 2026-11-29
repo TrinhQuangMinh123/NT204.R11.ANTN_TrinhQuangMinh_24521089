@@ -8,6 +8,7 @@ Thông báo và trợ giúp viết bằng tiếng Anh cho đồng nhất với p
 in ra (usage/error) và với thông báo lỗi của hệ điều hành.
 """
 import argparse
+import json
 import os
 import signal
 import sys
@@ -17,6 +18,9 @@ from idps.capture.live import LiveSource
 from idps.capture.pcap import PcapSource
 from idps.core.runner import Runner
 from idps.decode.pipeline import process_frame
+from idps.detect.engine import DetectionEngine
+from idps.detect.loader import load_rules
+from idps.detect.repository import Repository
 from idps.output.jsonl import JsonlWriter
 from idps.process.chain import ProcessingChain
 from idps.process.config import Config, ConfigError
@@ -28,6 +32,7 @@ PROG = "main.py"
 DEFAULT_OUTPUT = "events.jsonl"
 DEFAULT_FLOW_OUTPUT = "flows.jsonl"
 DEFAULT_CONFIG = "idps-config.json"
+DEFAULT_DETECTION_OUTPUT = "detections.jsonl"
 
 EXIT_OK = 0
 EXIT_ERROR = 1          # lỗi đầu vào / môi trường (design §5.5)
@@ -45,6 +50,9 @@ def build_parser() -> argparse.ArgumentParser:
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--interface", metavar="IFACE", help="capture live on this interface")
     mode.add_argument("--pcap", metavar="FILE", help="read packets from a pcap file")
+    # Chế độ thứ ba (ADR-32): chỉ nạp + kiểm rule rồi thoát, không đọc packet nào.
+    mode.add_argument("--check-rules", action="store_true",
+                      help="load and check the rule files, print the counts, then exit 0")
     parser.add_argument(
         "--output", "-o",
         metavar="FILE",
@@ -73,6 +81,19 @@ def build_parser() -> argparse.ArgumentParser:
         dest="overrides",
         metavar="KEY=VALUE",
         help="override one config parameter, repeatable (e.g. --set tcp.new=5)",
+    )
+    # --- bài 3 (ADR-32) ---
+    parser.add_argument(
+        "--detection-output",
+        metavar="FILE",
+        default=DEFAULT_DETECTION_OUTPUT,
+        help=f"write Detection Events here when rules.files is set (default: {DEFAULT_DETECTION_OUTPUT})",
+    )
+    parser.add_argument(
+        "--rule-report",
+        metavar="FILE",
+        default=None,
+        help="write one JSON line per logical rule line (status, reason, parsed rule)",
     )
     return parser
 
@@ -106,6 +127,48 @@ def build_flow_sinks(args) -> list:
     handle() với *event* và ghi sai schema vào flows.jsonl (ADR-25).
     """
     return [JsonlWriter(args.flow_output)]
+
+
+def warn(message):
+    """Cảnh báo nạp rule -> stderr, flush ngay để thứ tự với stdout không lệch (ADR-38)."""
+    print(f"rule warning: {message}", file=sys.stderr, flush=True)
+
+
+def stderr_line(message):
+    """Một dòng lỗi của engine -> stderr."""
+    print(message, file=sys.stderr, flush=True)
+
+
+def print_rule_counts(config, report):
+    """Hai dòng stdout sau khi nạp xong: bộ rule đã dùng và năm bộ đếm (ADR-38)."""
+    used = {"disabled_files": config["rules.disabled_files"],
+            "disabled_sids": config["rules.disabled_sids"],
+            "files": config["rules.files"]}
+    print("rules_config=" + json.dumps(used, sort_keys=True, separators=(",", ":")))
+    c = report.counts
+    print(f"rules_valid={c['valid']} rules_invalid={c['invalid']} "
+          f"rules_unsupported={c['unsupported']} rules_disabled={c['disabled']} "
+          f"rules_duplicate={c['duplicate']}")
+
+
+def write_rule_report(path, report):
+    """Mỗi dòng logic của file rule -> một dòng JSON. Ném nếu không ghi được `path`."""
+    writer = JsonlWriter(path)
+    try:
+        for entry in report.entries:
+            writer.handle(entry.to_dict())
+    finally:
+        writer.close()
+
+
+def build_engine(args, report, tracker):
+    """Engine bài 3: chỉ mục từ rule valid + detections.jsonl + flow context của tracker.
+
+    `tracker.flow_context` được TIÊM vào để engine không import idps.process (ADR-29).
+    Mở file output ở đây nên lỗi ghi lộ ra trước packet đầu tiên (Requirement 14.10).
+    """
+    return DetectionEngine(Repository(report.rules), [JsonlWriter(args.detection_output)],
+                           tracker.flow_context, stderr_line)
 
 
 def flow_stats_line(chain, tracker) -> str:
@@ -234,6 +297,23 @@ def main(argv=None) -> int:
     except ConfigError as exc:
         return fail(str(exc))
 
+    # Nạp rule xong HOÀN TOÀN trước packet đầu tiên và không đọc lại file khi chạy
+    # (Requirement 1.6, 1.10). `rules.files` rỗng và không có --check-rules/--rule-report
+    # thì không đụng gì: đầu ra bài 1-2 y hệt (ADR-31).
+    rule_files = config["rules.files"]
+    report = None
+    if rule_files or args.check_rules or args.rule_report:
+        report = load_rules(rule_files, config["rules.disabled_files"],
+                            config["rules.disabled_sids"], warn)
+        print_rule_counts(config, report)
+        if args.rule_report:
+            try:
+                write_rule_report(args.rule_report, report)
+            except Exception as exc:  # noqa: BLE001
+                return fail(f"cannot open output: {exc}")
+        if args.check_rules:
+            return EXIT_OK              # rule hỏng vẫn exit 0 (Requirement 16.4)
+
     # Flow writer + sink TRƯỚC nguồn (REQ-13.4, 20.4, 35.7, §8.2): chạy live 10
     # phút rồi mới phát hiện không ghi được file là mất trắng. Bắt Exception chứ
     # không chỉ OSError vì module bài sau có thể mở tài nguyên khác.
@@ -248,6 +328,17 @@ def main(argv=None) -> int:
         for sink in flow_sinks:
             sink.close()
         return fail(f"cannot open output: {exc}")
+
+    engine = None
+    if rule_files:
+        try:
+            engine = build_engine(args, report, tracker)
+        except Exception as exc:  # noqa: BLE001
+            for sink in sinks:
+                sink.close()
+            return fail(f"cannot open output: {exc}")
+        # Sau bộ ghi events (ADR-28): engine chỉ đọc, và nhận cả event bị chain chặn.
+        sinks.append(engine)
 
     try:
         source = build_source(args)
@@ -277,6 +368,8 @@ def main(argv=None) -> int:
     # này luôn khớp với số dòng đã nằm trong file. Dòng bài 1 giữ nguyên từng ký tự.
     print(stats.line())
     print(flow_stats_line(chain, tracker))
+    if engine is not None:
+        print(engine.line())
     return EXIT_OK
 
 
