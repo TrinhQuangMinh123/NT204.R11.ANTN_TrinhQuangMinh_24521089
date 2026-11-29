@@ -107,11 +107,25 @@ def tc07():
     return [("tcp-secret", ethernet(ip(IP_ATTACKER, IP_VICTIM, segment)), 0)]
 
 
+def tc08():
+    """TC-08 trạng thái flow: phiên HTTP GET/200 (8 gói, id 1-8) rồi một cặp DNS query/response
+    (id 9, 10) cùng 5-tuple đảo chiều. Rule flow đo cả trạng thái TCP lẫn bộ đếm hai chiều của UDP."""
+    records = tcp_session(b"GET / HTTP/1.1\r\n\r\n", b"HTTP/1.1 200 OK\r\n\r\n")
+    dport = CLIENT_PORT + 1
+    query = dns_header(flags=0x0100, ancount=0) + QUESTION
+    answer = (b"\xc0\x0c" + struct.pack("!HHIH", 1, 1, 60, 4) + IP_VICTIM)   # trỏ về tên ở byte 12
+    response = dns_header(flags=0x8180, ancount=1) + QUESTION + answer
+    q = ethernet(ip(IP_ATTACKER, IP_VICTIM, udp(query, sport=dport, dport=53), PROTO_UDP))
+    r = ethernet(ip(IP_VICTIM, IP_ATTACKER, udp(response, sport=53, dport=dport), PROTO_UDP))
+    return records + [("dns-query", q, 0), ("dns-response", r, 0)]
+
+
 # Tên thư mục -> (hàm dựng). Thêm TC mới = thêm một dòng.
 CASES = {
     "TC-05": ("TC-05_direction", tc05),
     "TC-06": ("TC-06_indexer", tc06),
     "TC-07": ("TC-07_header-mismatch", tc07),
+    "TC-08": ("TC-08_flow-state", tc08),
 }
 
 
