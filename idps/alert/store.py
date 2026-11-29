@@ -104,7 +104,7 @@ def read_alerts(path, warn):
 
 def query(alerts, frm=None, to=None, severity=None, sid=None, src_ip=None, dst_ip=None):
     """`frm <= first_seen <= to` (hai biên đóng, None = không giới hạn) và mọi tiêu chí
-    còn lại bằng nhau; sắp theo phần số của alert_id để `A1000000` đứng sau `A999999`."""
+    còn lại bằng nhau; sắp theo phần số của alert_id để id bảy chữ số đứng sau id sáu chữ số."""
     wanted = (("severity", severity), ("sid", sid), ("src_ip", src_ip), ("dst_ip", dst_ip))
     out = []
     for alert in alerts:
