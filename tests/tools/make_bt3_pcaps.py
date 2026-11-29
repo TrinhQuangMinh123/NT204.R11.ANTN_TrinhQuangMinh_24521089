@@ -30,9 +30,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-# TC UDP/DNS về sau thêm `udp`, `dns_header`, `QUESTION`, `PROTO_UDP` vào dòng này.
 from make_bad_pcaps import (IP_ATTACKER, IP_VICTIM, LINKTYPE_ETHERNET,  # noqa: E402
-                            PROTO_TCP, ethernet, pcap_bytes, tcp)
+                            PROTO_ICMP, PROTO_TCP, PROTO_UDP, QUESTION, dns_header,
+                            ethernet, pcap_bytes, tcp, udp)
 
 # Cờ TCP (byte thứ 14 của header): FIN=0x01, SYN=0x02, ACK=0x10, PSH=0x08.
 SYN, SYN_ACK, ACK, PSH_ACK, FIN_ACK = 0x02, 0x12, 0x10, 0x18, 0x11
@@ -85,9 +85,24 @@ def tc05():
     return tcp_session(b"GET / HTTP/1.1\r\n\r\n", b"HTTP/1.1 200 OK\r\n\r\n")
 
 
+def tc06():
+    """TC-06 Indexer: ba gói khác họ giao thức, cùng đi từ attacker tới victim.
+    1 = TCP có payload tới :80, 2 = DNS query UDP tới :53, 3 = ICMP echo request.
+    Rule của TC không có content, nên mỗi candidate qua header là một Detection Event."""
+    http = tcp(b"GET / HTTP/1.1\r\n\r\n", sport=CLIENT_PORT, dport=SERVER_PORT, flags=PSH_ACK)
+    dns = udp(dns_header(flags=0x0100, ancount=0) + QUESTION, sport=CLIENT_PORT, dport=53)
+    echo = struct.pack("!BBHHH", 8, 0, 0, 0x1234, 1) + b"abcdefgh"    # type 8 code 0, id, seq
+    return [
+        ("tcp-80", ethernet(ip(IP_ATTACKER, IP_VICTIM, http)), 0),
+        ("dns-query", ethernet(ip(IP_ATTACKER, IP_VICTIM, dns, PROTO_UDP)), 0),
+        ("icmp-echo", ethernet(ip(IP_ATTACKER, IP_VICTIM, echo, PROTO_ICMP)), 0),
+    ]
+
+
 # Tên thư mục -> (hàm dựng). Thêm TC mới = thêm một dòng.
 CASES = {
     "TC-05": ("TC-05_direction", tc05),
+    "TC-06": ("TC-06_indexer", tc06),
 }
 
 
