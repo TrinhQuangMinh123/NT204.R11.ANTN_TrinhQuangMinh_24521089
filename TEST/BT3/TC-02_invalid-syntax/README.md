@@ -83,7 +83,7 @@ Tóm tắt (số dòng, `msg` trong rule, lý do in ra):
 | 9 | L9 nocase mo coi | nocase đứng trước mọi content (option mồ côi) |
 | 10 | L10 depth ngan | depth 2 < độ dài content 4 |
 | 11 | L11 offset va distance | trộn offset/depth với distance/within |
-| 12 | L12 hex le | content '|4|': đoạn hex |4| có số chữ số lẻ |
+| 12 | L12 hex le | content '\|4\|': đoạn hex \|4\| có số chữ số lẻ |
 | 13 | L13 flow mau thuan | flow có hai tham số mâu thuẫn to_server và to_client |
 | 14 | L14 dsize nguoc | dsize 5<>3: biên dưới 5 lớn hơn biên trên 3 |
 | 16 | L16 nho ket thuc bang gach cheo | rule chưa kết thúc |
