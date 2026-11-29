@@ -1,0 +1,1 @@
+{"alert": {"enabled": true, "storage_path": "TEST/BT4/TC-04_min-severity/alerts.jsonl", "min_severity": "HIGH"}}
