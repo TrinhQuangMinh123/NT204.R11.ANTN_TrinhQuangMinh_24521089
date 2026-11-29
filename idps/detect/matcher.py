@@ -1,0 +1,76 @@
+"""Matching Engine: đối chiếu MỘT rule với MỘT event (design §Matching Engine, ADR-35, ADR-36).
+
+`match` chạy năm bước theo thứ tự cố định header -> flow -> flags -> dsize -> content và dừng ở bước
+đầu tiên không thoả (Requirement 7.5). Thiếu dữ liệu ở bước nào thì bước đó không thoả, không ném.
+Module không in, không ghi log (Requirement 14.3): số liệu đi qua dict `counters` do bên gọi đưa vào.
+"""
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class ContentHit:
+    pattern: bytes
+    data: bytes                 # byte thật trong payload (khác pattern khi nocase)
+    offset: int                 # vị trí byte đầu
+    end: int                    # vị trí ngay sau byte cuối
+    nocase: bool
+
+
+@dataclass(frozen=True)
+class OptionHit:
+    name: str                   # "flow" | "flags" | "dsize"
+    rule: str                   # giá trị thô trong rule
+    event: object               # giá trị tương ứng của event (kiểu JSON)
+
+
+@dataclass(frozen=True)
+class MatchResult:
+    contents: tuple             # ContentHit, theo thứ tự content trong rule
+    options: tuple              # OptionHit, theo thứ tự option trong rule
+
+
+def _bump(counters, name):
+    counters[name] = counters.get(name, 0) + 1
+
+
+# ---- bước 1: header (Requirement 7)
+
+def _in_addr(spec, ip):
+    """CIDR: `(ip & mask) == net`; /0 -> mask 0 khớp mọi IP, /32 -> mask toàn 1."""
+    mask = (0xFFFFFFFF << (32 - spec.prefix)) & 0xFFFFFFFF
+    return (ip & mask) == spec.net
+
+
+def _in_ports(spec, port):
+    return spec.low <= port <= spec.high
+
+
+def _one_way(rule, src_ip, dst_ip, sp, dp):
+    """Một chiều: nguồn event thuộc "nguồn" rule và đích event thuộc "đích" rule."""
+    if not (_in_addr(rule.src_addr, src_ip) and _in_addr(rule.dst_addr, dst_ip)):
+        return False
+    if rule.protocol == "ip":                        # rule `ip` bỏ qua port (7.7)
+        return True
+    return _in_ports(rule.src_ports, sp) and _in_ports(rule.dst_ports, dp)
+
+
+def header_matches(rule, view):
+    if view.src_ip is None or view.dst_ip is None or view.network_proto != "IPv4":
+        return False                                 # 7.6
+    if rule.protocol != "ip":
+        if view.proto != rule.protocol or view.src_port is None or view.dst_port is None:
+            return False
+    s, d, sp, dp = view.src_ip, view.dst_ip, view.src_port, view.dst_port
+    if _one_way(rule, s, d, sp, dp):
+        return True
+    return rule.direction == "<>" and _one_way(rule, d, s, dp, sp)     # chiều hoán đổi chỉ với `<>`
+
+
+# ---- khung match
+
+def match(rule, view, counters):
+    """MatchResult nếu rule khớp event, `None` nếu không. Không ném với event thiếu trường."""
+    if not header_matches(rule, view):
+        _bump(counters, "header_rejects")
+        return None
+    return MatchResult(contents=(), options=())
