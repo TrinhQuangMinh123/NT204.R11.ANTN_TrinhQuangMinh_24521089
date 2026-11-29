@@ -204,3 +204,78 @@ def test_alert_keys_are_exactly_the_23_in_order():
         "last_seen", "count", "first_packet_id", "last_packet_id", "sid", "rev", "message",
         "priority", "severity", "classtype", "src_ip", "src_port", "dst_ip", "dst_port",
         "protocol", "application_protocol", "flow_id")
+
+
+# --- property 9 ---------------------------------------------------------------
+
+import random                                   # noqa: E402  (cụm property đặt cuối tệp)
+
+SIDS = (1, 2, 3)
+PAIRS = (("10.0.0.1", "10.0.0.2"), ("10.0.0.2", "10.0.0.3"), ("10.0.0.3", "10.0.0.1"))   # 3 SID x 3 cặp IP = 9 khoá
+WIN_US = 10_000_000                              # W = 10 s tính bằng micro giây
+
+
+def reference(events, window_us, enabled, seq=1):
+    """Mô phỏng thẳng từ bốn bước của design, số nguyên micro giây, danh sách
+    thay cho dict: trả (closed_after_each_event, flushed). Mỗi alert là
+    [id, key, first, last, count]."""
+    if not enabled:
+        return [[[seq + i, key, t, t, 1]] for i, (key, t) in enumerate(events)], []
+    live, mark, per_event = [], None, []
+    for key, t in events:
+        mark = t if mark is None else max(mark, t)
+        out = [a for a in live if a[2] + window_us <= mark]
+        live = [a for a in live if a not in out]
+        same = [a for a in live if a[1] == key]
+        if same and same[0][2] <= t < same[0][2] + window_us:
+            same[0][4] += 1
+            if t >= same[0][3]:
+                same[0][3] = t
+        else:
+            if same:
+                out.append(same[0])
+                live.remove(same[0])
+            live.append([seq, key, t, t, 1])
+            seq += 1
+        per_event.append(sorted(out))
+    return per_event, sorted(live)
+
+
+def shape(alert):
+    n = int(alert["alert_id"][1:])
+    t = lambda s: int((datetime.strptime(s, "%Y-%m-%dT%H:%M:%S.%fZ") - datetime(2026, 11, 15)) / timedelta(microseconds=1))
+    return [n, (alert["sid"], alert["src_ip"], alert["dst_ip"]), t(alert["first_seen"]),
+            t(alert["last_seen"]), alert["count"]]
+
+
+def test_property_9_aggregation_matches_reference_model():
+    rng = random.Random(9)
+    base = datetime(2026, 11, 15, tzinfo=timezone.utc)
+    merged = split = 0
+    for round_no in range(2000):
+        enabled = round_no % 8 != 0
+        n = rng.randint(1, 40)
+        # lưới 5 s cộng lệch {-1, 0, +1} µs: nhiều ca đúng biên `+ W`, trùng, lùi thời gian
+        events = [((rng.choice(SIDS),) + rng.choice(PAIRS),
+                   rng.randint(0, 8) * 5_000_000 + rng.choice((-1, 0, 0, 1)) + 1)
+                  for _ in range(n)]
+        a = agg(enabled, WIN_US / 1_000_000, seq=1)
+        got, expected = [], reference(events, WIN_US, enabled)
+        for i, (key, t) in enumerate(events):
+            fields = ev(base + timedelta(microseconds=t), sid=key[0], src=key[1], dst=key[2], pid=i)
+            got.append([shape(x) for x in a.add(fields, "HIGH", [])])
+        flushed = [shape(x) for x in a.flush_all()]
+        assert got == expected[0] and flushed == expected[1]
+        everything = [x for step in got for x in step] + flushed
+        assert sum(x[4] for x in everything) == n                          # 6.8
+        assert sorted(x[0] for x in everything) == list(range(1, len(everything) + 1))
+        for _, _, first, last, count in everything:
+            if enabled:
+                assert first <= last < first + WIN_US                       # 6.1
+            else:
+                assert first == last and count == 1                         # 6.7
+        if not enabled:
+            assert len(everything) == n
+        merged += any(x[4] > 1 for x in everything)
+        split += len(everything) > len({k for k, _ in events})
+    assert merged > 500 and split > 1000

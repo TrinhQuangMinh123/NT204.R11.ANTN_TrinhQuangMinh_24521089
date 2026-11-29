@@ -1,5 +1,6 @@
 """Bài 4 — kiểm đầu vào Alert: timefmt (task 1.3) và validate (task 2.1)."""
 import json
+import random
 from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
@@ -229,3 +230,95 @@ def test_first_event_of_bt3_tc14_has_optional_nulls_only():   # rev, msg... là 
     path = Path(__file__).resolve().parent.parent / "TEST/BT3/TC-14_detection-event/detections.jsonl"
     got = validate(json.loads(path.read_text().splitlines()[0]), "line=1")
     assert isinstance(got, Accepted) and got.issues == []
+
+
+# --- property 3: validate là hàm tổng ----------------------------------------
+
+# mỗi trường: (tốt, xấu) — kết quả mong đợi suy ra từ cách chọn, không từ validate
+_REQ = {
+    "timestamp": (["2026-11-15T08:00:00Z", "2026-11-15", "2026-11-15T08:00:00+07:00"],
+                  ["x", 5, True, "2026-13-01", "20261116", [], {}]),
+    "sid": ([1, 7, 1000001], [0, -1, "1", True, 1.5, [], {}]),
+    "src_ip": (["10.0.0.1", "255.255.255.255"], ["10.0.0.01", "1.2.3", "x", 5, "256.1.1.1", True]),
+    "dst_ip": (["192.168.1.9", "0.0.0.0"], ["10.0.0.01", "::1", "", 1.5, [], "1.2.3.4.5"]),
+}
+_OPT = {
+    "packet_id": ([0, 5], ["5", True, 1.5, []]),
+    "rev": ([1, 3], ["1", False, {}]),
+    "priority": ([1, 4, 9], [0, -1, "1", True, 2.5]),
+    "msg": (["", "hello", "\u00e9\n"], [5, True, ["a"]]),
+    "classtype": (["web", ""], [5, [], {}]),
+    "src_port": ([0, 80, 65535], [-1, 65536, "80", True, 1.5]),
+    "dst_port": ([0, 443], [-1, 70000, "x", False]),
+    "protocol": (["TCP", "udp"], [6, True, []]),
+    "application_protocol": (["HTTP", ""], [1, {}, False]),
+    "flow_id": ([1, 99], ["1", True, 0.5]),
+}
+_JSON_VALUES = [None, True, False, 0, 1, -1, 1.5, "", "x", [], [1], {}, {"a": 1}, "schema_version"]
+
+
+def test_property_3_validate_is_total_and_exact():
+    rng = random.Random(3)
+    rejected = accepted = partial = 0
+    for _ in range(2000):
+        if rng.random() < 0.05:                                  # không phải object
+            raw = rng.choice([v for v in _JSON_VALUES if not isinstance(v, dict)])
+            before = deepcopy(raw)
+            assert validate(raw, "line=1") == Rejected("not a JSON object")
+            assert raw == before
+            rejected += 1
+            continue
+        raw = {"schema_version": 1, "match": rng.choice(_JSON_VALUES), "zzz": rng.choice(_JSON_VALUES)}
+        bad_version = rng.random() < 0.1
+        if bad_version:
+            raw["schema_version"] = rng.choice([2, 0, True, "1", 1.0, None, [1]])
+        first_bad = None
+        for name, (ok, bad) in _REQ.items():
+            kind = rng.choices(["good", "bad", "null", "absent"], [8, 1, 1, 1])[0]
+            if kind == "good":
+                raw[name] = rng.choice(ok)
+            elif kind == "bad":
+                raw[name] = rng.choice(bad)
+            elif kind == "null":
+                raw[name] = None
+            if kind != "good" and first_bad is None:
+                first_bad = (name, kind)
+        issues, expect = [], {}
+        for name, (ok, bad) in _OPT.items():
+            kind = rng.choices(["good", "bad", "null", "absent"], [6, 2, 1, 2])[0]
+            expect[name] = None
+            if kind == "good":
+                raw[name] = expect[name] = rng.choice(ok)
+            elif kind == "bad":
+                raw[name] = rng.choice(bad)
+                issues.append("invalid:" + name)
+            elif kind == "null":
+                raw[name] = None
+            else:
+                issues.append("missing:" + name)
+        before = deepcopy(raw)
+        got = validate(raw, "line=7")
+        assert raw == before                                     # 1.4: chỉ đọc
+        if bad_version:
+            assert got == Rejected("unsupported schema_version: " + ascii(raw["schema_version"]))
+            rejected += 1
+        elif first_bad:
+            name, kind = first_bad
+            assert isinstance(got, Rejected) and name in got.reason
+            if kind != "bad":
+                assert got.reason == "missing field: " + name
+            elif name == "timestamp":
+                assert got.reason.startswith("invalid timestamp: ")
+            else:
+                assert got.reason.startswith("invalid field: " + name + "=")
+            rejected += 1
+        else:
+            assert isinstance(got, Accepted)
+            assert got.issues == issues
+            for name, value in expect.items():
+                assert got.fields[name] == value
+            assert got.fields["sid"] == raw["sid"] and got.fields["src_ip"] == raw["src_ip"]
+            assert not any(i.split(":")[1] in [n for n, v in raw.items() if v is None] for i in got.issues)
+            accepted += 1
+            partial += bool(issues)
+    assert rejected > 300 and accepted > 300 and partial > 100     # cả hai nhánh đều được thử

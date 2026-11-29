@@ -120,3 +120,71 @@ def test_verdict_does_not_modify_fields():
     before = dict(ev)
     flt("HIGH", sids=[1]).verdict(ev, "LOW")
     assert ev == before
+
+
+# --- property 6, 7 ------------------------------------------------------------
+
+import random                                   # noqa: E402  (cụm property đặt cuối tệp)
+from datetime import datetime, timezone         # noqa: E402
+
+from idps.alert.aggregate import Aggregator     # noqa: E402
+
+ROUNDS = 500
+
+
+def test_property_6_severity_is_table_lookup_or_default():
+    rng = random.Random(6)
+    hit = miss = 0
+    for _ in range(ROUNDS):
+        table = {k: rng.choice(LEVELS) for k in rng.sample(range(1, 12), rng.randint(0, 6))}
+        default = rng.choice(LEVELS)
+        p = SeverityPolicy(table, default)
+        for priority in list(range(0, 14)) + [None]:
+            got = p.severity_of(priority)
+            assert got in LEVELS
+            if priority in table:
+                assert got == table[priority]
+                hit += 1
+            else:
+                assert got == default
+                miss += 1
+    assert hit > 1000 and miss > 1000
+
+
+def test_property_7_filter_removes_exactly_the_unwanted_events():
+    rng = random.Random(7)
+    sids, ips = (1, 2, 3, 4), ("10.0.0.1", "10.0.0.2", "10.0.0.3")
+    t0 = datetime(2026, 11, 15, 8, 0, 0, tzinfo=timezone.utc)
+    dropped = kept = 0
+    for _ in range(ROUNDS):
+        pol = SeverityPolicy({p: rng.choice(LEVELS) for p in range(1, 5)}, rng.choice(LEVELS))
+        min_sev = rng.choice(LEVELS)
+        bad_sids = set(rng.sample(sids, rng.randint(0, 2)))
+        bad_src = set(rng.sample(ips, rng.randint(0, 1)))
+        bad_dst = set(rng.sample(ips, rng.randint(0, 1)))
+        flt_ = AlertFilter(min_sev, bad_sids, bad_src, bad_dst)
+        agg_ = Aggregator(rng.random() < 0.7, 30, 1)
+        stored, passed = [], 0
+        for n in range(rng.randint(1, 25)):
+            f = {"timestamp": t0.replace(second=rng.randint(0, 59), minute=rng.randint(0, 3)),
+                 "packet_id": n, "sid": rng.choice(sids), "rev": None, "msg": None,
+                 "priority": rng.choice([1, 2, 3, 4, 9, None]), "classtype": None,
+                 "src_ip": rng.choice(ips), "src_port": None, "dst_ip": rng.choice(ips),
+                 "dst_port": None, "protocol": None, "application_protocol": None, "flow_id": None}
+            sev = pol.severity_of(f["priority"])
+            verdict = flt_.verdict(f, sev)
+            unwanted = (f["sid"] in bad_sids or f["src_ip"] in bad_src or f["dst_ip"] in bad_dst)
+            assert verdict == ("suppressed" if unwanted else
+                               "below_severity" if rank(sev) < rank(min_sev) else None)
+            if verdict is None:
+                passed += 1
+                stored += agg_.add(f, sev, [])
+            else:
+                dropped += 1
+        stored += agg_.flush_all()
+        for a in stored:                                   # 5.1, 5.3, 5.4
+            assert a["sid"] not in bad_sids and a["src_ip"] not in bad_src
+            assert a["dst_ip"] not in bad_dst and rank(a["severity"]) >= rank(min_sev)
+        assert sum(a["count"] for a in stored) == passed   # 5.5: mọi event còn lại có trong một count
+        kept += passed
+    assert dropped > 1000 and kept > 1000
