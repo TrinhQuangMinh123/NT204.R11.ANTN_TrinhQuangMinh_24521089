@@ -1,0 +1,32 @@
+IDS SECURITY REPORT
+Source: TEST/BT4/TC-14_report-output/alerts.jsonl (skipped records: 0)
+Period: 2030-01-01T00:00:00.000000Z -> *
+Total alerts: 0 | Events: 0 | Critical: 0 | High: 0 | Medium: 0 | Low: 0
+Top SID: - | Top source: -
+
+[Severity]
+  1. CRITICAL  alerts=0  events=0
+  2. HIGH  alerts=0  events=0
+  3. MEDIUM  alerts=0  events=0
+  4. LOW  alerts=0  events=0
+
+[Top 10 SID]
+  (none)
+
+[Top 10 classtype]
+  (none)
+
+[Top 10 source IP]
+  (none)
+
+[Top 10 destination IP]
+  (none)
+
+[Protocol]
+  (none)
+
+[Application protocol]
+  (none)
+
+[Alerts per hour]
+  (none)
