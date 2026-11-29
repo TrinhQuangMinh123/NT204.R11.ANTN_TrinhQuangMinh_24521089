@@ -135,6 +135,14 @@ def tc10():
     return [("get-index", ethernet(ip(IP_ATTACKER, IP_VICTIM, segment)), 0)]
 
 
+def tc11():
+    """TC-11 distance/within: payload 31 byte `GET /aaaaaaaaaaaa?r=GET /../etc`. `GET` ở byte 0 và 20
+    (lần đầu là "mồi"), `../` duy nhất ở byte 25. Đếm: `GET /` 0-4, 12 chữ `a` 5-16, `?r=` 17-19."""
+    segment = tcp(b"GET /aaaaaaaaaaaa?r=GET /../etc", sport=CLIENT_PORT,
+                  dport=SERVER_PORT, flags=PSH_ACK)
+    return [("get-decoy", ethernet(ip(IP_ATTACKER, IP_VICTIM, segment)), 0)]
+
+
 # Tên thư mục -> (hàm dựng). Thêm TC mới = thêm một dòng.
 CASES = {
     "TC-05": ("TC-05_direction", tc05),
@@ -143,6 +151,7 @@ CASES = {
     "TC-08": ("TC-08_flow-state", tc08),
     "TC-09": ("TC-09_nocase", tc09),
     "TC-10": ("TC-10_offset-depth", tc10),
+    "TC-11": ("TC-11_distance-within", tc11),
 }
 
 
