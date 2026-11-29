@@ -175,6 +175,13 @@ def tc13():
     return [("get-traversal", ethernet(ip(IP_ATTACKER, IP_VICTIM, segment)), 0)]
 
 
+def tc14():
+    """TC-14 Detection Event: phiên HTTP 8 gói (id 1-8), request `GET /../../etc/passwd HTTP/1.1…` ở gói 4.
+    `../` đầu tiên ở byte 5. Gói 1 (SYN) là gói duy nhất rule không-content `flags:S; dsize:0` của TC khớp."""
+    return tcp_session(b"GET /../../etc/passwd HTTP/1.1\r\nHost: victim\r\n\r\n",
+                       b"HTTP/1.1 404 Not Found\r\n\r\n")
+
+
 # Tên thư mục -> (hàm dựng). Thêm TC mới = thêm một dòng.
 CASES = {
     "TC-05": ("TC-05_direction", tc05),
@@ -186,6 +193,7 @@ CASES = {
     "TC-11": ("TC-11_distance-within", tc11),
     "TC-12": ("TC-12_flags-dsize", tc12),
     "TC-13": ("TC-13_multi-match", tc13),
+    "TC-14": ("TC-14_detection-event", tc14),
 }
 
 
