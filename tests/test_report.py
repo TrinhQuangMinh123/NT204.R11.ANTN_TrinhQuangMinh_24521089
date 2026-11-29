@@ -1,6 +1,7 @@
 """Bài 4 — Report (tasks 5.1-5.4): idps/report/stats.py, idps/report/render.py."""
 from idps.alert.aggregate import ALERT_KEYS
 from idps.alert.timefmt import parse_ts
+from idps.report.render import _SECTIONS as SECTIONS, render_text
 from idps.report.stats import build_report
 
 
@@ -131,3 +132,81 @@ def test_no_alerts_gives_valid_empty_report():
         for key in ("by_sid", "by_classtype", "top_sid", "top_classtype", "top_src_ip",
                     "top_dst_ip", "by_protocol", "by_application_protocol", "timeline"):
             assert r[key] == []
+
+
+# --- 5.2 render_text ----------------------------------------------------------
+
+SEVEN_TEXT = """\
+IDS SECURITY REPORT
+Source: alerts.jsonl (skipped records: 1)
+Period: 2026-11-15T08:00:00.000000Z -> *
+Total alerts: 7 | Events: 22 | Critical: 1 | High: 2 | Medium: 4 | Low: 0
+Top SID: 1000001 (3) | Top source: 10.0.0.1 (3)
+
+[Severity]
+  1. CRITICAL  alerts=1  events=5
+  2. HIGH  alerts=2  events=5
+  3. MEDIUM  alerts=4  events=12
+  4. LOW  alerts=0  events=0
+
+[Top 2 SID]
+  1. 1000001  alerts=3  events=10
+  2. 1000003  alerts=2  events=7
+
+[Top 2 classtype]
+  1. web  alerts=3  events=10
+  2. -  alerts=2  events=7
+
+[Top 2 source IP]
+  1. 10.0.0.1  alerts=3  events=14
+  2. 10.0.0.2  alerts=2  events=6
+
+[Top 2 destination IP]
+  1. 10.0.1.1  alerts=4  events=12
+  2. 10.0.1.2  alerts=2  events=4
+
+[Protocol]
+  1. TCP  alerts=5  events=20
+  2. UDP  alerts=2  events=2
+
+[Application protocol]
+  1. HTTP  alerts=3  events=10
+  2. DNS  alerts=2  events=7
+  3. -  alerts=2  events=5
+
+[Alerts per hour]
+  1. 2026-11-15T08:00Z  alerts=3  events=10
+  2. 2026-11-15T09:00Z  alerts=3  events=6
+  3. 2026-11-15T10:00Z  alerts=1  events=6
+"""
+
+
+def test_render_matches_hand_written_text():
+    r = report(skipped=1, frm=parse_ts("2026-11-15T08:00:00Z"), top_n=2)
+    assert render_text(r) == SEVEN_TEXT
+
+
+def test_render_every_number_comes_from_the_dict():
+    r = report()
+    text = render_text(r)
+    for field, _title, name in SECTIONS:
+        for row in r[field]:
+            wanted = "%s  alerts=%d  events=%d" % (
+                "-" if row[name] is None else row[name], row["alerts"], row["events"])
+            assert wanted in text
+    assert "Total alerts: 7 | Events: 22 |" in text
+
+
+def test_render_minute_bucket_title():
+    assert "[Alerts per minute]" in render_text(report(bucket="minute"))
+
+
+def test_render_empty_report():
+    lines = render_text(report([])).splitlines()
+    assert lines[3] == "Total alerts: 0 | Events: 0 | Critical: 0 | High: 0 | Medium: 0 | Low: 0"
+    assert lines[4] == "Top SID: - | Top source: -"
+    sev = lines.index("[Severity]")
+    assert lines[sev + 1:sev + 5] == [
+        "  1. CRITICAL  alerts=0  events=0", "  2. HIGH  alerts=0  events=0",
+        "  3. MEDIUM  alerts=0  events=0", "  4. LOW  alerts=0  events=0"]
+    assert lines.count("  (none)") == 7
